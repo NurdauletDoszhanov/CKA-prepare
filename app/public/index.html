@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Kubernetes Exam Simulator</title>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Phase 0</p>
+          <h1>Kubernetes Exam Simulator</h1>
+        </div>
+        <div class="status" id="status">Checking</div>
+      </header>
+
+      <section class="panel">
+        <div>
+          <h2>Compose skeleton is running</h2>
+          <p>
+            Nginx is routing to the placeholder app. The cluster, web terminal,
+            grading engine, timer, and reports are intentionally staged for
+            later phases.
+          </p>
+        </div>
+        <dl class="grid" aria-label="Phase readiness">
+          <div>
+            <dt>Reverse proxy</dt>
+            <dd>Ready</dd>
+          </div>
+          <div>
+            <dt>App shell</dt>
+            <dd>Ready</dd>
+          </div>
+          <div>
+            <dt>Cluster</dt>
+            <dd>Phase 1</dd>
+          </div>
+          <div>
+            <dt>Grading</dt>
+            <dd>Phase 3</dd>
+          </div>
+        </dl>
+      </section>
+    </main>
+
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>

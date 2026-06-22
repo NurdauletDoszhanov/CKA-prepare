@@ -1,0 +1,8 @@
+image:
+  repository: kube-exam-simulator-app
+  tag: phase0
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 80
