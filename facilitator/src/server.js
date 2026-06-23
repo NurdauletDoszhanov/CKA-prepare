@@ -10,6 +10,28 @@ const ensureScript = "/usr/src/facilitator/scripts/ensure-cluster.sh";
 
 let provisionInFlight = null;
 let startupError = null;
+const recentLogs = [];
+
+function appendLog(stream, chunk) {
+  const text = chunk.toString();
+  process[stream].write(text);
+
+  for (const line of text.split(/\r?\n/)) {
+    if (!line) {
+      continue;
+    }
+
+    recentLogs.push({
+      time: new Date().toISOString(),
+      stream,
+      line
+    });
+  }
+
+  while (recentLogs.length > 200) {
+    recentLogs.shift();
+  }
+}
 
 app.disable("x-powered-by");
 app.use(express.json());
@@ -27,10 +49,12 @@ function run(command, args, options = {}) {
 
     child.stdout.on("data", (chunk) => {
       stdout += chunk.toString();
+      appendLog("stdout", chunk);
     });
 
     child.stderr.on("data", (chunk) => {
       stderr += chunk.toString();
+      appendLog("stderr", chunk);
     });
 
     child.on("error", reject);
@@ -136,6 +160,12 @@ app.get("/api/status", async (_req, res) => {
     terminal: "configured",
     grading: "not-configured",
     startupError
+  });
+});
+
+app.get("/api/logs", (_req, res) => {
+  res.json({
+    logs: recentLogs
   });
 });
 

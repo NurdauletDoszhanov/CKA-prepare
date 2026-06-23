@@ -8,4 +8,4 @@ exec ttyd \
   --base-path "${TTYD_BASE_PATH:-/terminal/}" \
   --terminal-type xterm-256color \
   -t disableLeaveAlert=true \
-  bash -l
+  /usr/local/bin/terminal-session

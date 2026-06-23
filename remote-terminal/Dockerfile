@@ -22,8 +22,9 @@ RUN adduser -D -s /bin/bash candidate \
 COPY jumphost/bashrc /home/candidate/.bashrc
 COPY jumphost/motd /etc/motd
 COPY remote-terminal/entrypoint.sh /usr/local/bin/terminal-entrypoint
+COPY remote-terminal/session.sh /usr/local/bin/terminal-session
 
-RUN chmod +x /usr/local/bin/terminal-entrypoint \
+RUN chmod +x /usr/local/bin/terminal-entrypoint /usr/local/bin/terminal-session \
   && chown candidate:candidate /home/candidate/.bashrc
 
 USER candidate

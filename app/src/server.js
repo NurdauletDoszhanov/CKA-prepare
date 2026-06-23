@@ -53,6 +53,15 @@ app.get("/api/status", async (_req, res) => {
   }
 });
 
+app.get("/api/logs", async (_req, res) => {
+  try {
+    const logs = await getFacilitatorJson("/api/logs");
+    res.json(logs);
+  } catch (error) {
+    res.status(error.status ?? 503).json(error.body ?? { error: error.message });
+  }
+});
+
 app.post("/api/reset", async (_req, res) => {
   try {
     const result = await getFacilitatorJson("/api/reset", {

@@ -81,6 +81,12 @@ services:
       - "7681"
     volumes:
       - kubeconfig:/home/candidate/.kube:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:7681/terminal/"]
+      interval: 10s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
 
   nginx:
     build:
@@ -90,7 +96,7 @@ services:
       app:
         condition: service_healthy
       remote-terminal:
-        condition: service_started
+        condition: service_healthy
     ports:
       - "30080:80"
 
