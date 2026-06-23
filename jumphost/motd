@@ -1,0 +1,7 @@
+Kubernetes Exam Simulator
+
+Kubeconfig: /home/candidate/.kube/config
+Useful aliases: k, kgp, kgn, kctx
+
+Try:
+  kubectl get nodes

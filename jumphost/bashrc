@@ -1,0 +1,15 @@
+export KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}"
+export EDITOR=vi
+
+alias k=kubectl
+alias kgp='kubectl get pods'
+alias kgn='kubectl get nodes'
+alias kctx='kubectl config current-context'
+
+dry-run() {
+  kubectl "$@" --dry-run=client -o yaml
+}
+
+if [ -t 1 ] && [ -r /etc/motd ]; then
+  cat /etc/motd
+fi

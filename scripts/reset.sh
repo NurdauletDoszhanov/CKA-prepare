@@ -1,4 +1,6 @@
 #!/usr/bin/env sh
 set -eu
 
-echo "Cluster reset is introduced in Phase 1."
+endpoint="${SIMULATOR_URL:-http://127.0.0.1:30080}"
+
+curl -fsS -X POST "${endpoint}/api/reset"

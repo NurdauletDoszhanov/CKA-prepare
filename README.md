@@ -10,8 +10,8 @@ open-licensed and rewritten into this project's schema.
 
 ## Phase Status
 
-- Phase 0: Compose skeleton, Nginx routing stub, placeholder UI.
-- Phase 1: Disposable K3D cluster and web terminal.
+- Phase 0: Compose skeleton, Nginx routing stub, placeholder UI. Complete.
+- Phase 1: Disposable K3D cluster and web terminal. In progress.
 - Phase 2: One task end-to-end.
 - Phase 3: Grading engine.
 - Phase 4: UI, timer, and report.
@@ -25,18 +25,27 @@ open-licensed and rewritten into this project's schema.
 - App/API: Node.js with Express, serving the placeholder SPA and health checks.
 - Frontend: Plain HTML, CSS, and JavaScript for a minimal SPA shell.
 - Local orchestration: Docker Compose.
-- Later cluster runtime: K3D on Docker-in-Docker, introduced in Phase 1.
-- Later terminal: `ttyd`, introduced in Phase 1.
+- Cluster runtime: K3D `v5.9.0` on Docker-in-Docker.
+- Kubernetes runtime: K3s `v1.35.5-k3s1`.
+- Terminal: `ttyd` `1.7.7` into a jumphost with `kubectl`.
 - Later packaging: Helm chart scaffold under `helm/`.
 
 ## Architecture
 
 ```text
 nginx (:30080)
-  |-- /              -> app placeholder UI + API
-  |-- /terminal/     -> Phase 1 ttyd route placeholder
+  |-- /              -> app UI + API
+  |-- /api/reset     -> facilitator cluster reset
+  |-- /terminal/     -> ttyd browser terminal
   |-- /desktop/      -> Phase 5 noVNC route placeholder
   `-- /healthz       -> app health
+
+facilitator (:8081 internal)
+  |-- creates/resets K3D cluster through DinD
+  `-- writes kubeconfig to the shared jumphost volume
+
+cluster
+  `-- Docker-in-Docker daemon used only for disposable K3D resources
 ```
 
 ## Quickstart
@@ -46,7 +55,7 @@ Prerequisites:
 - Docker with the Compose plugin.
 - A free host port at `30080`.
 
-Start the Phase 0 stack:
+Start the local stack:
 
 ```sh
 make up
@@ -56,6 +65,24 @@ Open:
 
 ```text
 http://localhost:30080
+```
+
+Open the browser terminal:
+
+```text
+http://localhost:30080/terminal/
+```
+
+Inside the terminal:
+
+```sh
+kubectl get nodes
+```
+
+Reset the disposable K3D cluster:
+
+```sh
+make reset
 ```
 
 Stop the stack:
@@ -68,7 +95,7 @@ make down
 
 - `make up`: build and start the local stack.
 - `make down`: stop and remove the local stack.
-- `make reset`: placeholder for the Phase 1 cluster reset workflow.
+- `make reset`: call the running simulator API to recreate the K3D cluster.
 - `make grade`: placeholder for the Phase 3 grading workflow.
 - `make new-lab CERT=cka ID=my-lab`: scaffold a lab directory.
 

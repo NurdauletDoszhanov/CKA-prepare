@@ -1,11 +1,61 @@
 services:
+  cluster:
+    image: docker:28.5.1-dind
+    privileged: true
+    environment:
+      DOCKER_TLS_CERTDIR: ""
+    command:
+      - --host=tcp://0.0.0.0:2375
+      - --host=unix:///var/run/docker.sock
+    expose:
+      - "2375"
+      - "6550"
+    volumes:
+      - dind-data:/var/lib/docker
+    healthcheck:
+      test: ["CMD", "docker", "info"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  facilitator:
+    build:
+      context: ./facilitator
+    image: kube-exam-simulator-facilitator:phase1
+    environment:
+      DOCKER_HOST: tcp://cluster:2375
+      K3D_API_HOST: cluster
+      K3D_API_PORT: "6550"
+      K3D_CLUSTER_NAME: exam
+      K3S_IMAGE: rancher/k3s:v1.35.5-k3s1
+      KUBECONFIG: /shared/config
+      PORT: "8081"
+    depends_on:
+      cluster:
+        condition: service_healthy
+    expose:
+      - "8081"
+    volumes:
+      - kubeconfig:/shared
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8081/api/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
   app:
     build:
       context: ./app
-    image: kube-exam-simulator-app:phase0
+    image: kube-exam-simulator-app:phase1
     environment:
+      FACILITATOR_URL: http://facilitator:8081
       NODE_ENV: production
       PORT: "8080"
+    depends_on:
+      facilitator:
+        condition: service_started
     expose:
       - "8080"
     healthcheck:
@@ -15,12 +65,35 @@ services:
       retries: 5
       start_period: 5s
 
+  remote-terminal:
+    build:
+      context: .
+      dockerfile: remote-terminal/Dockerfile
+    image: kube-exam-simulator-terminal:phase1
+    environment:
+      KUBECONFIG: /home/candidate/.kube/config
+      TTYD_BASE_PATH: /terminal/
+      TTYD_PORT: "7681"
+    depends_on:
+      facilitator:
+        condition: service_started
+    expose:
+      - "7681"
+    volumes:
+      - kubeconfig:/home/candidate/.kube:ro
+
   nginx:
     build:
       context: ./nginx
-    image: kube-exam-simulator-nginx:phase0
+    image: kube-exam-simulator-nginx:phase1
     depends_on:
       app:
         condition: service_healthy
+      remote-terminal:
+        condition: service_started
     ports:
       - "30080:80"
+
+volumes:
+  dind-data:
+  kubeconfig:

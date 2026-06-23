@@ -10,7 +10,7 @@
     <main class="shell">
       <header class="topbar">
         <div>
-          <p class="eyebrow">Phase 0</p>
+          <p class="eyebrow">Phase 1</p>
           <h1>Kubernetes Exam Simulator</h1>
         </div>
         <div class="status" id="status">Checking</div>
@@ -18,12 +18,15 @@
 
       <section class="panel">
         <div>
-          <h2>Compose skeleton is running</h2>
+          <h2>Practice cluster workspace</h2>
           <p>
-            Nginx is routing to the placeholder app. The cluster, web terminal,
-            grading engine, timer, and reports are intentionally staged for
-            later phases.
+            The disposable K3D cluster is managed by the facilitator service.
+            Use the browser terminal as the candidate jumphost.
           </p>
+          <div class="actions">
+            <a class="button" href="/terminal/" target="_blank" rel="noreferrer">Open terminal</a>
+            <button class="button secondary" id="reset" type="button">Reset cluster</button>
+          </div>
         </div>
         <dl class="grid" aria-label="Phase readiness">
           <div>
@@ -36,13 +39,14 @@
           </div>
           <div>
             <dt>Cluster</dt>
-            <dd>Phase 1</dd>
+            <dd id="cluster">Checking</dd>
           </div>
           <div>
-            <dt>Grading</dt>
-            <dd>Phase 3</dd>
+            <dt>Terminal</dt>
+            <dd id="terminal">Configured</dd>
           </div>
         </dl>
+        <pre class="output" id="output" aria-live="polite"></pre>
       </section>
     </main>
 
