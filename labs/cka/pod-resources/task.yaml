@@ -1,0 +1,33 @@
+id: pod-resources
+cert: cka
+domain: scheduling-eviction
+weight: 3
+context: cluster-1
+title: "Troubleshoot Memory Crash Loop"
+prompt: |
+  A Deployment named **mem-stress** in the namespace **quota-check** is stuck
+  in a crash loop (`OOMKilled`) on startup.
+
+  Investigate the deployment, identify the memory requirement, and adjust
+  the memory limit inside the Deployment template to **150Mi** so that the
+  application runs stably.
+
+  Do not change any other parameters (like image or environment variables).
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. Inspect the crashing Pods in the quota-check namespace:
+     kubectl get pods -n quota-check
+
+  2. View the description or logs of the crashing pod to see the OOMKilled status:
+     kubectl describe pod <pod-name> -n quota-check
+
+  3. Edit the Deployment:
+     kubectl edit deployment mem-stress -n quota-check
+
+  4. Find the container resources configuration and change the memory limit:
+     resources:
+       limits:
+         memory: 150Mi
+
+  5. Save and exit. Wait for the new pods to roll out and become ready.

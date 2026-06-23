@@ -1,0 +1,113 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "kube-exam-simulator.fullname" . }}-workspace
+  labels:
+    {{- include "kube-exam-simulator.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app: {{ include "kube-exam-simulator.fullname" . }}-workspace
+  template:
+    metadata:
+      labels:
+        app: {{ include "kube-exam-simulator.fullname" . }}-workspace
+    spec:
+      containers:
+        # 1. Nginx reverse proxy
+        - name: nginx
+          image: "{{ .Values.images.nginx.repository }}:{{ .Values.images.nginx.tag }}"
+          imagePullPolicy: {{ .Values.images.nginx.pullPolicy }}
+          ports:
+            - containerPort: 80
+              name: http
+          volumeMounts:
+            - name: nginx-config
+              mountPath: /etc/nginx/conf.d/default.conf
+              subPath: default.conf
+
+        # 2. Facilitator API
+        - name: facilitator
+          image: "{{ .Values.images.facilitator.repository }}:{{ .Values.images.facilitator.tag }}"
+          imagePullPolicy: {{ .Values.images.facilitator.pullPolicy }}
+          env:
+            - name: DOCKER_HOST
+              value: "tcp://{{ include "kube-exam-simulator.fullname" . }}-dind:2375"
+            - name: K3D_API_HOST
+              value: "{{ include "kube-exam-simulator.fullname" . }}-dind"
+            - name: K3D_API_PORT
+              value: "6550"
+            - name: K3D_CLUSTER_NAME
+              value: "exam"
+            - name: KUBECONFIG
+              value: "/shared/config"
+            - name: PORT
+              value: "8081"
+          volumeMounts:
+            - name: kubeconfig-volume
+              mountPath: /shared
+
+        # 3. Frontend App Server
+        - name: app
+          image: "{{ .Values.images.app.repository }}:{{ .Values.images.app.tag }}"
+          imagePullPolicy: {{ .Values.images.app.pullPolicy }}
+          env:
+            - name: FACILITATOR_URL
+              value: "http://127.0.0.1:8081"
+            - name: PORT
+              value: "8080"
+            - name: NODE_ENV
+              value: "production"
+
+        # 4. Remote Terminal Console
+        - name: remote-terminal
+          image: "{{ .Values.images.terminal.repository }}:{{ .Values.images.terminal.tag }}"
+          imagePullPolicy: {{ .Values.images.terminal.pullPolicy }}
+          env:
+            - name: KUBECONFIG
+              value: "/home/candidate/.kube/config"
+            - name: TTYD_BASE_PATH
+              value: "/terminal/"
+            - name: TTYD_PORT
+              value: "7681"
+          volumeMounts:
+            - name: kubeconfig-volume
+              mountPath: /home/candidate/.kube
+              readOnly: true
+
+        # 5. Remote Desktop Environment
+        - name: remote-desktop
+          image: "{{ .Values.images.desktop.repository }}:{{ .Values.images.desktop.tag }}"
+          imagePullPolicy: {{ .Values.images.desktop.pullPolicy }}
+          env:
+            - name: KUBECONFIG
+              value: "/home/candidate/.kube/config"
+          volumeMounts:
+            - name: kubeconfig-volume
+              mountPath: /home/candidate/.kube
+              readOnly: true
+
+      volumes:
+        - name: kubeconfig-volume
+          emptyDir: {}
+        - name: nginx-config
+          configMap:
+            name: {{ include "kube-exam-simulator.fullname" . }}-nginx-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "kube-exam-simulator.fullname" . }}-workspace
+  labels:
+    {{- include "kube-exam-simulator.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - port: {{ .Values.service.port }}
+      targetPort: 80
+      nodePort: {{ .Values.service.nodePort }}
+      protocol: TCP
+      name: http
+  selector:
+    app: {{ include "kube-exam-simulator.fullname" . }}-workspace

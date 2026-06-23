@@ -3,52 +3,119 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Kubernetes Exam Simulator</title>
+    <title>Kubernetes Exam Simulator — Workspace</title>
+    <!-- Google Fonts Outfit & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/styles.css">
   </head>
   <body>
-    <main class="shell">
-      <header class="topbar">
-        <div>
-          <p class="eyebrow">Phase 1</p>
-          <h1>Kubernetes Exam Simulator</h1>
-        </div>
-        <div class="status" id="status">Checking</div>
-      </header>
+    <div class="app-container">
+      
+      <!-- Left Sidebar (Controls) -->
+      <aside class="sidebar">
+        <header class="sidebar-header">
+          <div class="brand">
+            <div class="logo-icon">K</div>
+            <div class="brand-details">
+              <h1>KubeExam Simulator</h1>
+              <p id="status-phase">Phase 7 Ready</p>
+            </div>
+          </div>
+        </header>
 
-      <section class="panel">
-        <div>
-          <h2>Practice cluster workspace</h2>
-          <p>
-            The disposable K3D cluster is managed by the facilitator service.
-            Use the browser terminal as the candidate jumphost.
-          </p>
-          <div class="actions">
-            <a class="button" href="/terminal/" target="_blank" rel="noreferrer">Open terminal</a>
-            <button class="button secondary" id="reset" type="button">Reset cluster</button>
+        <div class="sidebar-scrollable">
+          <!-- Readiness Stats Widget -->
+          <div class="status-grid">
+            <div class="status-card">
+              <span class="label">Cluster</span>
+              <span class="value" id="status-cluster">Checking</span>
+            </div>
+            <div class="status-card">
+              <span class="label">Grading</span>
+              <span class="value" id="status-grading">Checking</span>
+            </div>
+          </div>
+
+          <!-- Countdown Timer Widget -->
+          <div class="timer-box">
+            <div class="timer-details">
+              <span>Time Remaining</span>
+              <div class="timer-display" id="timer">120:00</div>
+            </div>
+            <button id="btn-timer-toggle" type="button">Pause</button>
+          </div>
+
+          <!-- Lab Selector -->
+          <div class="lab-selection-container">
+            <h2 class="section-title">Select Task</h2>
+            <select id="lab-select" class="lab-dropdown">
+              <option value="" disabled selected>Loading available tasks...</option>
+            </select>
+          </div>
+
+          <!-- Lab Details Panel -->
+          <div id="lab-details-container" class="lab-details-card" style="display: none;">
+            <div class="lab-meta">
+              <span id="lab-badge-cert" class="badge cert">CKA</span>
+              <span id="lab-badge-weight" class="badge weight">W: 1</span>
+              <span id="lab-badge-domain" class="badge domain">Networking</span>
+            </div>
+            <h2 id="lab-title" class="lab-title">Task Title</h2>
+            <div id="lab-prompt" class="lab-prompt">Task prompt and instructions will load here...</div>
+            
+            <div class="btn-group">
+              <button id="btn-lab-setup" class="btn btn-primary" type="button">Seed State</button>
+              <button id="btn-lab-verify" class="btn btn-success" type="button">Verify Task</button>
+            </div>
+          </div>
+
+          <!-- Diagnostic / Active Logs Output Container -->
+          <div class="output-panel">
+            <div class="output-title">
+              <span>Console Logs / Status</span>
+              <button id="btn-clear-logs" style="background:none; border:none; color:var(--color-primary); cursor:pointer; font-size:0.7rem; font-weight:700;">Clear</button>
+            </div>
+            <pre id="output-box" class="output-content">Initializing workspace...</pre>
+          </div>
+
+          <!-- Exam Grade Report Summary -->
+          <div id="report-container" class="report-panel" style="display: none;">
+            <h2 class="section-title">Exam Grade Report</h2>
+            <div class="report-score">
+              <span id="report-score-num" class="report-score-num">0/0</span>
+              <span id="report-score-pct" class="report-score-pct">(0%)</span>
+            </div>
+            <div class="report-progress-bar">
+              <div id="report-progress-fill" class="report-progress-fill"></div>
+            </div>
           </div>
         </div>
-        <dl class="grid" aria-label="Phase readiness">
-          <div>
-            <dt>Reverse proxy</dt>
-            <dd>Ready</dd>
+
+        <div class="sidebar-footer">
+          <button id="btn-run-grading" class="btn btn-success" style="width: 100%;" type="button">End Exam & Run Grading</button>
+          <button id="btn-reset-cluster" class="btn btn-secondary" style="width: 100%;" type="button">Factory Reset Cluster</button>
+        </div>
+      </aside>
+
+      <!-- Right Workspace Panel (Terminal/Desktop Viewport) -->
+      <main class="workspace">
+        <div class="workspace-tabs" style="display:flex; background:#0c1017; border-bottom:1px solid rgba(255,255,255,0.08); padding:0 12px; height:44px; align-items:center; gap:8px;">
+          <button id="tab-terminal" class="tab-btn" style="background:none; border:none; color:#06b6d4; border-bottom:2px solid #06b6d4; font-weight:700; font-size:0.85rem; padding:8px 16px; cursor:pointer;">Terminal</button>
+          <button id="tab-desktop" class="tab-btn" style="background:none; border:none; color:var(--text-muted); border-bottom:2px solid transparent; font-weight:600; font-size:0.85rem; padding:8px 16px; cursor:pointer;">Remote Desktop</button>
+        </div>
+        <div class="iframe-container" style="flex-grow:1; height:calc(100% - 44px);">
+          <iframe id="workspace-iframe" src="about:blank"></iframe>
+          <div id="terminal-overlay" class="workspace-overlay">
+            <h2>Kubernetes Workspace</h2>
+            <p>Select a task in the sidebar, or seed the state, to activate the interactive console.</p>
+            <button id="btn-activate-terminal" class="btn btn-primary" type="button">Connect Console</button>
           </div>
-          <div>
-            <dt>App shell</dt>
-            <dd>Ready</dd>
-          </div>
-          <div>
-            <dt>Cluster</dt>
-            <dd id="cluster">Checking</dd>
-          </div>
-          <div>
-            <dt>Terminal</dt>
-            <dd id="terminal">Configured</dd>
-          </div>
-        </dl>
-        <pre class="output" id="output" aria-live="polite"></pre>
-      </section>
-    </main>
+        </div>
+      </main>
+
+    </div>
 
     <script src="/app.js" type="module"></script>
   </body>

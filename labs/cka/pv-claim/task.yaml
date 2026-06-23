@@ -1,0 +1,40 @@
+id: pv-claim
+cert: cka
+domain: storage
+weight: 3
+context: cluster-1
+title: "Fix the Bound Storage Claim"
+prompt: |
+  A PersistentVolumeClaim named **mysql-pvc** in the **storage** namespace is
+  currently stuck in **Pending** state because its requests do not match the
+  available PersistentVolume capacity.
+
+  Inspect the resources and modify the PersistentVolumeClaim size so that it
+  successfully binds to the available PersistentVolume **mysql-pv**.
+
+  You must only modify the **PersistentVolumeClaim**; do not modify the
+  PersistentVolume itself.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. Inspect the PersistentVolumeClaim:
+     kubectl get pvc mysql-pvc -n storage
+
+     It will show Status: Pending.
+
+  2. Inspect the PersistentVolume:
+     kubectl get pv
+
+     You will find a PV named mysql-pv with Capacity: 2Gi.
+
+  3. Since PVC requests 5Gi, it cannot bind to a 2Gi volume. Edit the PVC to request 2Gi (or less) to match the PV capacity:
+     kubectl get pvc mysql-pvc -n storage -o yaml > pvc.yaml
+
+  4. Edit pvc.yaml, changing storage from 5Gi to 2Gi:
+     resources:
+       requests:
+         storage: 2Gi
+
+  5. Apply the change:
+     kubectl delete pvc mysql-pvc -n storage
+     kubectl apply -f pvc.yaml

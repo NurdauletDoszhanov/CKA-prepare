@@ -21,8 +21,9 @@ services:
 
   facilitator:
     build:
-      context: ./facilitator
-    image: kube-exam-simulator-facilitator:phase1
+      context: .
+      dockerfile: facilitator/Dockerfile
+    image: kube-exam-simulator-facilitator:phase2
     environment:
       DOCKER_HOST: tcp://cluster:2375
       K3D_API_HOST: cluster
@@ -88,6 +89,27 @@ services:
       retries: 30
       start_period: 5s
 
+  remote-desktop:
+    build:
+      context: .
+      dockerfile: remote-desktop/Dockerfile
+    image: kube-exam-simulator-desktop:phase1
+    environment:
+      KUBECONFIG: /home/candidate/.kube/config
+    depends_on:
+      facilitator:
+        condition: service_started
+    expose:
+      - "6080"
+    volumes:
+      - kubeconfig:/home/candidate/.kube:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:6080/desktop/vnc.html"]
+      interval: 10s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
+
   nginx:
     build:
       context: ./nginx
@@ -96,6 +118,8 @@ services:
       app:
         condition: service_healthy
       remote-terminal:
+        condition: service_healthy
+      remote-desktop:
         condition: service_healthy
     ports:
       - "30080:80"

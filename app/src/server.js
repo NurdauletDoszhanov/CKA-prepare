@@ -30,7 +30,7 @@ app.get("/api/health", (_req, res) => {
   res.json({
     ok: true,
     service: "kube-exam-simulator-app",
-    phase: 1
+    phase: 7
   });
 });
 
@@ -40,7 +40,7 @@ app.get("/api/status", async (_req, res) => {
     res.json(status);
   } catch (error) {
     res.status(error.status ?? 503).json({
-      phase: 1,
+      phase: 7,
       cluster: {
         state: "unknown",
         kubeconfig: false,
@@ -48,7 +48,7 @@ app.get("/api/status", async (_req, res) => {
         error: error.body?.error ?? error.message
       },
       terminal: "configured",
-      grading: "not-configured"
+      grading: "configured"
     });
   }
 });
@@ -72,6 +72,65 @@ app.post("/api/reset", async (_req, res) => {
       body: "{}"
     });
     res.json(result);
+  } catch (error) {
+    res.status(error.status ?? 500).json(error.body ?? { error: error.message });
+  }
+});
+
+// ── Lab API proxy ──────────────────────────────────────────────────
+
+app.get("/api/labs", async (_req, res) => {
+  try {
+    const data = await getFacilitatorJson("/api/labs");
+    res.json(data);
+  } catch (error) {
+    res.status(error.status ?? 503).json(error.body ?? { error: error.message });
+  }
+});
+
+app.get("/api/labs/:cert/:id", async (req, res) => {
+  try {
+    const data = await getFacilitatorJson(`/api/labs/${req.params.cert}/${req.params.id}`);
+    res.json(data);
+  } catch (error) {
+    res.status(error.status ?? 404).json(error.body ?? { error: error.message });
+  }
+});
+
+app.post("/api/labs/:cert/:id/setup", async (req, res) => {
+  try {
+    const data = await getFacilitatorJson(`/api/labs/${req.params.cert}/${req.params.id}/setup`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{}"
+    });
+    res.json(data);
+  } catch (error) {
+    res.status(error.status ?? 500).json(error.body ?? { error: error.message });
+  }
+});
+
+app.post("/api/labs/:cert/:id/verify", async (req, res) => {
+  try {
+    const data = await getFacilitatorJson(`/api/labs/${req.params.cert}/${req.params.id}/verify`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{}"
+    });
+    res.json(data);
+  } catch (error) {
+    res.status(error.status ?? 500).json(error.body ?? { error: error.message });
+  }
+});
+
+app.post("/api/grade", async (_req, res) => {
+  try {
+    const data = await getFacilitatorJson("/api/grade", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{}"
+    });
+    res.json(data);
   } catch (error) {
     res.status(error.status ?? 500).json(error.body ?? { error: error.message });
   }

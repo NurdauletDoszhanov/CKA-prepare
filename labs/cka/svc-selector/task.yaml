@@ -1,0 +1,28 @@
+id: svc-selector
+cert: cka
+domain: services-networking
+weight: 4
+context: cluster-1
+title: "Fix the Service Selector"
+prompt: |
+  A Deployment named **web-app** in the **default** namespace is running
+  correctly with 2 replicas, but the Service named **web-app-svc** in the
+  same namespace returns no endpoints.
+
+  Investigate and fix the issue so that the Service routes traffic to the
+  Deployment's Pods.
+
+  You may only modify the **Service**; do not change the Deployment or Pods.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  The Service selector uses `app: webapp` but the Deployment labels its Pods
+  with `app: web-app`. To fix it, edit the Service and change its selector
+  to match the Pod labels:
+
+    kubectl edit svc web-app-svc
+
+  Under spec.selector, change `app: webapp` to `app: web-app`.
+
+  Alternatively:
+    kubectl patch svc web-app-svc -p '{"spec":{"selector":{"app":"web-app"}}}'

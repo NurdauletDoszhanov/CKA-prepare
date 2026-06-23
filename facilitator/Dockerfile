@@ -17,13 +17,15 @@ RUN curl -fsSL "https://dl.k8s.io/release/v${KUBECTL_VERSION}/bin/linux/amd64/ku
 
 WORKDIR /usr/src/facilitator
 
-COPY package*.json ./
+COPY facilitator/package*.json ./
 RUN npm ci --omit=dev
 
-COPY scripts ./scripts
-COPY src ./src
+COPY facilitator/scripts ./scripts
+COPY facilitator/src ./src
+COPY labs ./labs
 
-RUN chmod +x scripts/*.sh
+RUN chmod +x scripts/*.sh \
+ && find labs -name '*.sh' -exec chmod +x {} +
 
 EXPOSE 8081
 

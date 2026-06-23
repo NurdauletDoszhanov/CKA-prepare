@@ -1,8 +1,33 @@
-image:
-  repository: kube-exam-simulator-app
-  tag: phase0
-  pullPolicy: IfNotPresent
+# Default values for kube-exam-simulator.
+replicaCount: 1
+
+images:
+  dind:
+    repository: docker
+    tag: 28.5.1-dind
+    pullPolicy: IfNotPresent
+  facilitator:
+    repository: kube-exam-simulator-facilitator
+    tag: phase2
+    pullPolicy: IfNotPresent
+  app:
+    repository: kube-exam-simulator-app
+    tag: phase1
+    pullPolicy: IfNotPresent
+  terminal:
+    repository: kube-exam-simulator-terminal
+    tag: phase1
+    pullPolicy: IfNotPresent
+  desktop:
+    repository: kube-exam-simulator-desktop
+    tag: phase1
+    pullPolicy: IfNotPresent
+  nginx:
+    repository: kube-exam-simulator-nginx
+    tag: phase1
+    pullPolicy: IfNotPresent
 
 service:
-  type: ClusterIP
+  type: NodePort
   port: 80
+  nodePort: 30080
