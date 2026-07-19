@@ -270,6 +270,20 @@ async function runOverallGrading() {
     reportScoreNum.textContent = `${result.score}/${result.max}`;
     reportScorePct.textContent = `(${result.percentage}%)`;
     reportProgressFill.style.width = `${result.percentage}%`;
+
+    let details = reportContainer.querySelector("#report-lab-list");
+    if (!details) {
+      details = document.createElement("div");
+      details.id = "report-lab-list";
+      details.className = "report-lab-list";
+      reportContainer.appendChild(details);
+    }
+    details.innerHTML = (result.labs ?? []).map((lab) => {
+      const status = lab.ok ? `${lab.score}/${lab.max}` : "ERROR";
+      const cls = lab.ok && lab.score === lab.max ? "pass" : "fail";
+      return `<div class="report-lab-row ${cls}"><span>[${lab.cert.toUpperCase()}] ${lab.title}</span><strong>${status}</strong></div>`;
+    }).join("");
+
     reportContainer.style.display = "flex";
   } catch (error) {
     appendLog(`Overall Grading error: ${error.message}`);
@@ -328,7 +342,7 @@ function loadActiveTab() {
     workspaceIframe.src = "/terminal/";
   } else {
     appendLog("Opening remote desktop session...");
-    workspaceIframe.src = "/desktop/vnc.html";
+    workspaceIframe.src = "/desktop/vnc.html?autoconnect=true&resize=remote&path=desktop/websockify";
   }
 }
 

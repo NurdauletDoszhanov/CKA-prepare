@@ -1,0 +1,28 @@
+id: sidecar-log
+cert: ckad
+domain: multi-container-pods
+weight: 4
+context: cluster-1
+title: "Add a Logging Sidecar Container"
+prompt: |
+  Namespace **sidecar-lab** contains a Pod named **app-pod** with a single
+  container that writes logs to **/var/log/app.log** on an emptyDir volume
+  named **applogs**.
+
+  Add a second container named **log-shipper** to the same Pod that:
+
+  1. Uses image **busybox:1.36**
+  2. Mounts the same **applogs** volume at **/var/log**
+  3. Runs command: `sh -c "tail -F /var/log/app.log"`
+
+  Because Pods are immutable for container lists, recreate the Pod with both
+  containers. Keep the original **app** container configuration intact.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  Export the pod, add the sidecar, delete and re-apply:
+
+  kubectl get pod app-pod -n sidecar-lab -o yaml > /tmp/app-pod.yaml
+  # Add log-shipper container sharing volumeMount applogs at /var/log
+  kubectl delete pod app-pod -n sidecar-lab
+  kubectl apply -f /tmp/app-pod.yaml

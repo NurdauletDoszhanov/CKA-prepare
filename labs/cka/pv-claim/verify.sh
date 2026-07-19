@@ -15,7 +15,7 @@ add_check() {
   [ "$checks" = "[" ] || checks="${checks},"
   checks="${checks}{\"name\":\"${name}\",\"pass\":${pass},\"detail\":\"${detail}\"}]"
   max=$((max + 1))
-  [ "$pass" = "true" ] && score=$((score + 1))
+  if [ "$pass" = "true" ]; then score=$((score + 1)); fi
 }
 
 # Check 1: PVC exists

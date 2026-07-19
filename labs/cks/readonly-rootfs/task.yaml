@@ -1,0 +1,23 @@
+id: readonly-rootfs
+cert: cks
+domain: system-hardening
+weight: 4
+context: cluster-1
+title: "Harden a Pod with a Read-Only Root Filesystem"
+prompt: |
+  Namespace **harden-lab** contains a Deployment named **web-harden**.
+
+  Update the Deployment so the **nginx** container:
+
+  1. Sets `securityContext.readOnlyRootFilesystem: true`
+  2. Mounts an emptyDir volume named **cache** at **/var/cache/nginx**
+  3. Mounts an emptyDir volume named **run** at **/var/run**
+
+  Ensure the Pod rolls out and becomes Ready after the change.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  Edit the Deployment web-harden in harden-lab:
+  - containers[0].securityContext.readOnlyRootFilesystem: true
+  - add emptyDir volumes cache and run
+  - mount them at /var/cache/nginx and /var/run

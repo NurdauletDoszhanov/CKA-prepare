@@ -453,6 +453,33 @@ body {
   transition: width 0.4s ease-out;
 }
 
+.report-lab-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+.report-lab-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.78rem;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.report-lab-row.pass strong {
+  color: var(--color-success);
+}
+
+.report-lab-row.fail strong {
+  color: var(--color-warning);
+}
+
 /* ── SIDEBAR FOOTER ──────────────────────────────────────────────── */
 
 .sidebar-footer {

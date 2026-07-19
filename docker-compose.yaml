@@ -23,7 +23,7 @@ services:
     build:
       context: .
       dockerfile: facilitator/Dockerfile
-    image: kube-exam-simulator-facilitator:phase2
+    image: kube-exam-simulator-facilitator:latest
     environment:
       DOCKER_HOST: tcp://cluster:2375
       K3D_API_HOST: cluster
@@ -49,7 +49,7 @@ services:
   app:
     build:
       context: ./app
-    image: kube-exam-simulator-app:phase1
+    image: kube-exam-simulator-app:latest
     environment:
       FACILITATOR_URL: http://facilitator:8081
       NODE_ENV: production
@@ -70,7 +70,7 @@ services:
     build:
       context: .
       dockerfile: remote-terminal/Dockerfile
-    image: kube-exam-simulator-terminal:phase1
+    image: kube-exam-simulator-terminal:latest
     environment:
       KUBECONFIG: /home/candidate/.kube/config
       TTYD_BASE_PATH: /terminal/
@@ -83,7 +83,7 @@ services:
     volumes:
       - kubeconfig:/home/candidate/.kube:ro
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:7681/terminal/"]
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:7681/terminal/"]
       interval: 10s
       timeout: 3s
       retries: 30
@@ -93,7 +93,7 @@ services:
     build:
       context: .
       dockerfile: remote-desktop/Dockerfile
-    image: kube-exam-simulator-desktop:phase1
+    image: kube-exam-simulator-desktop:latest
     environment:
       KUBECONFIG: /home/candidate/.kube/config
     depends_on:
@@ -104,7 +104,7 @@ services:
     volumes:
       - kubeconfig:/home/candidate/.kube:ro
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:6080/desktop/vnc.html"]
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:6080/vnc.html"]
       interval: 10s
       timeout: 3s
       retries: 30
@@ -113,7 +113,7 @@ services:
   nginx:
     build:
       context: ./nginx
-    image: kube-exam-simulator-nginx:phase1
+    image: kube-exam-simulator-nginx:latest
     depends_on:
       app:
         condition: service_healthy

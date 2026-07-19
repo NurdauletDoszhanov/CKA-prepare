@@ -33,18 +33,45 @@ solution: |
   Describe the expected solution.
 EOF
 
-cat > "$lab_dir/setup.sh" <<'EOF'
-#!/usr/bin/env sh
-set -eu
+cat > "$lab_dir/setup.sh" <<EOF
+#!/usr/bin/env bash
+set -euo pipefail
 
-echo "TODO: prepare lab state"
+KUBECONFIG="\${KUBECONFIG:-/shared/config}"
+
+echo "[setup] Preparing lab ${id} …"
+# kubectl --kubeconfig "\$KUBECONFIG" apply -f - <<'YAML'
+# apiVersion: v1
+# kind: Namespace
+# metadata:
+#   name: example
+# YAML
+
+echo "[setup] Lab ready."
 EOF
 
-cat > "$lab_dir/verify.sh" <<'EOF'
-#!/usr/bin/env sh
-set -eu
+cat > "$lab_dir/verify.sh" <<EOF
+#!/usr/bin/env bash
+set -euo pipefail
 
-printf '{"id":"TODO","score":0,"max":1,"checks":[]}\n'
+KUBECONFIG="\${KUBECONFIG:-/shared/config}"
+
+checks="[]"
+score=0
+max=0
+
+add_check() {
+  local name="\$1" pass="\$2" detail="\$3"
+  checks=\$(printf '%s' "\$checks" | sed "s/]$//")
+  [ "\$checks" = "[" ] || checks="\${checks},"
+  checks="\${checks}{\\"name\\":\\"\${name}\\",\\"pass\\":\${pass},\\"detail\\":\\"\${detail}\\"}]"
+  max=\$((max + 1))
+  [ "\$pass" = "true" ] && score=\$((score + 1))
+}
+
+add_check "placeholder" "false" "Implement real checks for ${id}"
+
+printf '{"id":"${id}","score":%d,"max":%d,"checks":%s}\\n' "\$score" "\$max" "\$checks"
 EOF
 
 chmod +x "$lab_dir/setup.sh" "$lab_dir/verify.sh"

@@ -10,7 +10,6 @@ const kubeconfig = process.env.KUBECONFIG ?? "/shared/config";
 const resetScript = "/usr/src/facilitator/scripts/reset-cluster.sh";
 const ensureScript = "/usr/src/facilitator/scripts/ensure-cluster.sh";
 const labsRoot = process.env.LABS_ROOT ?? "/usr/src/facilitator/labs";
-const runnerPath = "/usr/src/facilitator/src/runner.js";
 
 let provisionInFlight = null;
 let startupError = null;
@@ -225,11 +224,11 @@ async function discoverLabs() {
   } catch {
     return labs;
   }
-  for (const cert of certs) {
+  for (const cert of certs.sort()) {
     const certDir = join(labsRoot, cert);
     const s = await stat(certDir).catch(() => null);
     if (!s?.isDirectory()) continue;
-    for (const entry of await readdir(certDir)) {
+    for (const entry of (await readdir(certDir)).sort()) {
       try {
         const task = await loadTask(join(certDir, entry));
         const { solution, _dir, ...safe } = task;
@@ -325,41 +324,52 @@ app.post("/api/grade", async (_req, res) => {
     for (const lab of labs) {
       const labDir = join(labsRoot, lab.cert, lab.id);
       const scriptPath = join(labDir, lab.verify);
-      
+      const weight = Number(lab.weight) > 0 ? Number(lab.weight) : 1;
+
       try {
         const result = await run("bash", [scriptPath], {
           env: { ...process.env, KUBECONFIG: kubeconfig },
           quiet: true
         });
-        
+
         const lines = result.stdout.trim().split("\n");
         const gradeLine = lines[lines.length - 1];
         const grade = JSON.parse(gradeLine);
-        
+        const checkMax = Number(grade.max) > 0 ? Number(grade.max) : 1;
+        const checkScore = Math.max(0, Number(grade.score) || 0);
+        // Weight scales partial credit: (checks passed / checks total) * lab weight
+        const weightedScore = Math.round((checkScore / checkMax) * weight * 100) / 100;
+
         results.push({
           id: lab.id,
           cert: lab.cert,
           title: lab.title,
-          score: grade.score,
-          max: grade.max,
+          weight,
+          score: weightedScore,
+          max: weight,
           checks: grade.checks,
+          raw: { score: checkScore, max: checkMax },
           ok: true
         });
-        totalScore += grade.score;
-        totalMax += grade.max;
+        totalScore += weightedScore;
+        totalMax += weight;
       } catch (error) {
         results.push({
           id: lab.id,
           cert: lab.cert,
           title: lab.title,
+          weight,
           score: 0,
-          max: lab.weight || 1,
+          max: weight,
           error: error.message,
           ok: false
         });
-        totalMax += lab.weight || 1;
+        totalMax += weight;
       }
     }
+
+    // Round aggregate for stable UI display
+    totalScore = Math.round(totalScore * 100) / 100;
 
     res.json({
       ok: true,

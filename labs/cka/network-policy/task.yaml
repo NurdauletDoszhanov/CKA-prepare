@@ -1,0 +1,43 @@
+id: network-policy
+cert: cka
+domain: services-networking
+weight: 5
+context: cluster-1
+title: "Restrict Traffic with a NetworkPolicy"
+prompt: |
+  Namespace **secure-app** contains a Deployment **frontend** and a Service
+  **backend-svc** that targets Pods labeled `app=backend`.
+
+  Create a NetworkPolicy named **backend-allow-frontend** in namespace
+  **secure-app** that:
+
+  1. Applies only to Pods with label `app=backend`
+  2. Allows **ingress** TCP traffic on port **80** only from Pods with
+     label `app=frontend` in the same namespace
+  3. Does not allow any other ingress traffic
+
+  Do not modify existing Deployments or Services.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  kubectl apply -f - <<'EOF'
+  apiVersion: networking.k8s.io/v1
+  kind: NetworkPolicy
+  metadata:
+    name: backend-allow-frontend
+    namespace: secure-app
+  spec:
+    podSelector:
+      matchLabels:
+        app: backend
+    policyTypes:
+      - Ingress
+    ingress:
+      - from:
+          - podSelector:
+              matchLabels:
+                app: frontend
+        ports:
+          - protocol: TCP
+            port: 80
+  EOF

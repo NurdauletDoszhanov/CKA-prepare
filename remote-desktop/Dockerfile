@@ -34,9 +34,6 @@ RUN useradd -m -s /bin/bash candidate \
  && mkdir -p /home/candidate/.kube \
  && chown -R candidate:candidate /home/candidate
 
-# Setup symlink in noVNC directory so URL /desktop/ works correctly
-RUN ln -sf /usr/share/novnc /usr/share/novnc/desktop
-
 COPY jumphost/bashrc /home/candidate/.bashrc
 COPY jumphost/motd /etc/motd
 COPY remote-desktop/entrypoint.sh /usr/local/bin/desktop-entrypoint

@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+kubeconfig="${KUBECONFIG:-/home/candidate/.kube/config}"
+while [ ! -s "$kubeconfig" ]; do
+  echo "waiting for kubeconfig at $kubeconfig"
+  sleep 2
+done
+
 # Ensure clean state for display :1
 vncserver -kill :1 >/dev/null 2>&1 || true
 rm -f /tmp/.X1-lock /tmp/.X11-unix/X1 || true

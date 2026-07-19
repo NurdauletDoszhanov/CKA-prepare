@@ -205,12 +205,13 @@ async function cmdGrade(baseDir) {
   console.log("\n▶ Grading all labs...");
 
   for (const lab of labs) {
+    const weight = Number(lab.weight) > 0 ? Number(lab.weight) : 1;
     const scriptPath = join(lab.dir, "verify.sh");
     const result = await runScript(scriptPath, { quiet: true });
 
     if (result.code !== 0) {
       console.log(`  ✗ [${lab.cert.toUpperCase()}] ${lab.id}: ERROR (exited with code ${result.code})`);
-      totalMax += lab.weight || 1;
+      totalMax += weight;
       continue;
     }
 
@@ -218,15 +219,21 @@ async function cmdGrade(baseDir) {
     const lastLine = lines[lines.length - 1];
     try {
       const grade = JSON.parse(lastLine);
-      totalScore += grade.score;
-      totalMax += grade.max;
-      console.log(`  ${grade.score === grade.max ? "✓" : "✗"} [${lab.cert.toUpperCase()}] ${lab.id}: ${grade.score}/${grade.max}`);
+      const checkMax = Number(grade.max) > 0 ? Number(grade.max) : 1;
+      const checkScore = Math.max(0, Number(grade.score) || 0);
+      const weightedScore = Math.round((checkScore / checkMax) * weight * 100) / 100;
+      totalScore += weightedScore;
+      totalMax += weight;
+      console.log(
+        `  ${checkScore === checkMax ? "✓" : "✗"} [${lab.cert.toUpperCase()}] ${lab.id}: ${weightedScore}/${weight} (checks ${checkScore}/${checkMax})`
+      );
     } catch {
       console.log(`  ✗ [${lab.cert.toUpperCase()}] ${lab.id}: ERROR (invalid JSON output)`);
-      totalMax += lab.weight || 1;
+      totalMax += weight;
     }
   }
 
+  totalScore = Math.round(totalScore * 100) / 100;
   const pct = totalMax > 0 ? Math.round((totalScore / totalMax) * 100) : 0;
   console.log(`\n========================================`);
   console.log(`Overall Score: ${totalScore}/${totalMax} (${pct}%)`);

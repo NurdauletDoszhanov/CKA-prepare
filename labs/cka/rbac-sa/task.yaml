@@ -1,0 +1,24 @@
+id: rbac-sa
+cert: cka
+domain: security
+weight: 5
+context: cluster-1
+title: "Grant Limited RBAC Access"
+prompt: |
+  Create a ServiceAccount named **deployer** in namespace **rbac-lab**.
+
+  Create a Role named **pod-reader** in the same namespace that allows
+  **get**, **list**, and **watch** on **pods**.
+
+  Bind the Role to the ServiceAccount with a RoleBinding named
+  **deployer-pod-reader** in namespace **rbac-lab**.
+
+  Do not grant cluster-wide permissions.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  kubectl create namespace rbac-lab
+  kubectl create serviceaccount deployer -n rbac-lab
+  kubectl create role pod-reader -n rbac-lab --verb=get,list,watch --resource=pods
+  kubectl create rolebinding deployer-pod-reader -n rbac-lab \
+    --role=pod-reader --serviceaccount=rbac-lab:deployer

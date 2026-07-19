@@ -1,48 +1,58 @@
 # Kubernetes Exam Simulator
 
-Self-hosted Kubernetes certification practice environment for original CKA,
-CKAD, and CKS-style tasks. The project is built incrementally by phase.
+Self-hosted practice environment for original CKA, CKAD, and CKS-style tasks.
+Spin up a disposable K3D cluster, work from a browser terminal (or remote
+desktop), seed lab state, and grade results automatically.
 
 This is an independent tool. It is not affiliated with, endorsed by, or
 sponsored by CNCF, The Linux Foundation, PSI, killer.sh, or any commercial exam
-simulator provider. All labs in this repository should be original or
-open-licensed and rewritten into this project's schema.
+simulator provider. All labs in this repository are original and written for
+this project's schema.
 
-## Phase Status
+## Status
 
-- Phase 0: Compose skeleton, Nginx routing stub, placeholder UI. Complete.
-- Phase 1: Disposable K3D cluster and web terminal. In progress.
-- Phase 2: One task end-to-end.
-- Phase 3: Grading engine.
-- Phase 4: UI, timer, and report.
-- Phase 5: Optional remote desktop.
-- Phase 6: Original task bank.
-- Phase 7: kubeadm path and packaging.
+| Phase | Description | Status |
+|-------|-------------|--------|
+| 0 | Compose skeleton, Nginx routing, SPA shell | Complete |
+| 1 | Disposable K3D cluster + browser terminal | Complete |
+| 2 | Task end-to-end (setup → solve → verify) | Complete |
+| 3 | Grading engine (per-lab + overall) | Complete |
+| 4 | UI, exam timer, grade report | Complete |
+| 5 | Optional remote desktop (noVNC) | Complete |
+| 6 | Original task bank (CKA / CKAD / CKS) | Complete |
+| 7 | Packaging (Docker Compose + Helm chart) | Complete |
 
-## Stack Choices
+Runtime path is **K3D on Docker-in-Docker** (fast local disposable cluster).
+A full multi-node kubeadm control-plane path is intentionally out of scope for
+the local simulator; the Helm chart packages the same DinD/K3D architecture for
+in-cluster deployment.
 
-- Reverse proxy: Nginx, exposed on host port `30080`.
-- App/API: Node.js with Express, serving the placeholder SPA and health checks.
-- Frontend: Plain HTML, CSS, and JavaScript for a minimal SPA shell.
-- Local orchestration: Docker Compose.
-- Cluster runtime: K3D `v5.9.0` on Docker-in-Docker.
-- Kubernetes runtime: K3s `v1.35.5-k3s1`.
-- Terminal: `ttyd` `1.7.7` into a jumphost with `kubectl`.
-- Later packaging: Helm chart scaffold under `helm/`.
+## Stack
+
+- Reverse proxy: Nginx on host port `30080`
+- App/API: Node.js + Express (SPA + API proxy)
+- Facilitator: Node.js service that provisions K3D and runs lab scripts
+- Cluster runtime: K3D `v5.9.0` on Docker-in-Docker
+- Kubernetes: K3s `v1.35.5-k3s1`
+- Terminal: `ttyd` into a jumphost with `kubectl`
+- Desktop: TigerVNC + XFCE + noVNC
+- Packaging: Docker Compose (local) and Helm chart under `helm/`
 
 ## Architecture
 
 ```text
 nginx (:30080)
   |-- /              -> app UI + API
-  |-- /api/reset     -> facilitator cluster reset
+  |-- /api/*         -> app -> facilitator
   |-- /terminal/     -> ttyd browser terminal
-  |-- /desktop/      -> Phase 5 noVNC route placeholder
+  |-- /desktop/      -> noVNC remote desktop
   `-- /healthz       -> app health
 
 facilitator (:8081 internal)
   |-- creates/resets K3D cluster through DinD
-  `-- writes kubeconfig to the shared jumphost volume
+  |-- discovers labs under labs/<cert>/<id>/
+  |-- runs setup.sh / verify.sh with shared kubeconfig
+  `-- aggregates overall grading
 
 cluster
   `-- Docker-in-Docker daemon used only for disposable K3D resources
@@ -52,22 +62,23 @@ cluster
 
 Prerequisites:
 
-- Docker with the Compose plugin.
-- A free host port at `30080`.
+- Docker with the Compose plugin
+- Free host port `30080`
+- Enough RAM/CPU for DinD + a small K3s cluster (≈ 4 GB free recommended)
 
-Start the local stack:
+Start:
 
 ```sh
 make up
 ```
 
-Open:
+Open the UI:
 
 ```text
 http://localhost:30080
 ```
 
-Open the browser terminal:
+Browser terminal only:
 
 ```text
 http://localhost:30080/terminal/
@@ -79,25 +90,51 @@ Inside the terminal:
 kubectl get nodes
 ```
 
-Reset the disposable K3D cluster:
+Reset the disposable cluster:
 
 ```sh
 make reset
 ```
 
-Stop the stack:
+Stop:
 
 ```sh
 make down
 ```
 
+## Exam Workflow
+
+1. Wait until the UI shows **Cluster: ready**.
+2. Select a task from the sidebar.
+3. Click **Seed State** to apply the broken/incomplete lab state.
+4. Solve the task in Terminal or Remote Desktop.
+5. Click **Verify Task** for instant per-lab feedback.
+6. When finished (or when the 120-minute timer ends), run **End Exam & Run Grading**.
+
+CLI equivalents:
+
+```sh
+make labs
+make seed CERT=cka ID=svc-selector
+make verify CERT=cka ID=svc-selector
+make grade
+```
+
 ## Make Targets
 
-- `make up`: build and start the local stack.
-- `make down`: stop and remove the local stack.
-- `make reset`: call the running simulator API to recreate the K3D cluster.
-- `make grade`: placeholder for the Phase 3 grading workflow.
-- `make new-lab CERT=cka ID=my-lab`: scaffold a lab directory.
+| Target | Description |
+|--------|-------------|
+| `make up` | Build and start the stack |
+| `make down` | Stop the stack |
+| `make status` | Show facilitator cluster status |
+| `make logs` | Show recent facilitator logs |
+| `make reset` | Recreate the K3D cluster |
+| `make labs` | List labs via API |
+| `make seed CERT=… ID=…` | Run lab setup |
+| `make verify CERT=… ID=…` | Run lab verify |
+| `make grade` | Overall exam grade report |
+| `make new-lab CERT=… ID=…` | Scaffold a new lab directory |
+| `make package` | Build local images |
 
 ## Lab Authoring
 
@@ -105,16 +142,88 @@ Labs live under:
 
 ```text
 labs/<cert>/<id>/
+  task.yaml   # metadata + prompt + solution
+  setup.sh    # idempotent seed of initial state
+  verify.sh   # side-effect-free checks; last stdout line is JSON
 ```
 
-Each lab should contain:
+`task.yaml` fields:
 
-- `task.yaml`: metadata, prompt, setup script name, verify script name, and solution.
-- `setup.sh`: idempotent setup that prepares the initial state.
-- `verify.sh`: side-effect-free verification that prints one JSON object.
+- `id`, `cert`, `domain`, `weight`, `context`, `title`
+- `prompt` — shown to the candidate (solution is never returned by the API)
+- `setup` / `verify` — script filenames
+- `solution` — author notes only
 
-Use:
+Verify scripts must print a single JSON object as the **last line**:
+
+```json
+{"id":"svc-selector","score":2,"max":3,"checks":[{"name":"…","pass":true,"detail":"…"}]}
+```
+
+Scaffold:
 
 ```sh
 make new-lab CERT=cka ID=example-task
 ```
+
+## Included Labs
+
+### CKA
+
+| ID | Domain | Summary |
+|----|--------|---------|
+| `svc-selector` | services-networking | Fix a Service selector so endpoints appear |
+| `network-policy` | services-networking | Allow frontend → backend TCP/80 only |
+| `pod-resources` | scheduling-eviction | Raise memory limit to stop OOMKills |
+| `pv-claim` | storage | Resize PVC request so it binds |
+| `rbac-sa` | security | SA + Role + RoleBinding for pod read |
+| `configmap-env` | configuration | Pod envFrom a ConfigMap |
+
+### CKAD
+
+| ID | Domain | Summary |
+|----|--------|---------|
+| `sidecar-log` | multi-container-pods | Add a log-shipping sidecar |
+| `job-batch` | batch-jobs | Create a completing Job |
+
+### CKS
+
+| ID | Domain | Summary |
+|----|--------|---------|
+| `readonly-rootfs` | system-hardening | readOnlyRootFilesystem + emptyDir mounts |
+
+## Helm Packaging
+
+Chart path: `helm/kube-exam-simulator`.
+
+Build images locally, load them into your target cluster registry (or use a
+private registry), then install:
+
+```sh
+make package
+helm upgrade --install kube-exam ./helm/kube-exam-simulator \
+  --namespace kube-exam --create-namespace
+```
+
+Default Service is `NodePort` on `30080`. Override image repositories/tags in
+`values.yaml` for your environment.
+
+**Note:** the DinD pod is privileged and runs a nested Kubernetes cluster. Use
+only in isolated lab clusters.
+
+## Project Layout
+
+```text
+app/                 SPA + Express API proxy
+facilitator/         Cluster provisioner + lab runner API
+remote-terminal/     ttyd jumphost
+remote-desktop/      noVNC / XFCE jumphost
+nginx/               Reverse proxy config
+labs/                Original task bank
+helm/                Kubernetes packaging chart
+scripts/             Host helpers (reset, grade, new-lab)
+```
+
+## License
+
+See [LICENSE](LICENSE).

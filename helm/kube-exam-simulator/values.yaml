@@ -1,6 +1,9 @@
 # Default values for kube-exam-simulator.
 replicaCount: 1
 
+cluster:
+  k3sImage: rancher/k3s:v1.35.5-k3s1
+
 images:
   dind:
     repository: docker
@@ -8,23 +11,23 @@ images:
     pullPolicy: IfNotPresent
   facilitator:
     repository: kube-exam-simulator-facilitator
-    tag: phase2
+    tag: latest
     pullPolicy: IfNotPresent
   app:
     repository: kube-exam-simulator-app
-    tag: phase1
+    tag: latest
     pullPolicy: IfNotPresent
   terminal:
     repository: kube-exam-simulator-terminal
-    tag: phase1
+    tag: latest
     pullPolicy: IfNotPresent
   desktop:
     repository: kube-exam-simulator-desktop
-    tag: phase1
+    tag: latest
     pullPolicy: IfNotPresent
   nginx:
     repository: kube-exam-simulator-nginx
-    tag: phase1
+    tag: latest
     pullPolicy: IfNotPresent
 
 service:

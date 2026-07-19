@@ -15,7 +15,7 @@ add_check() {
   [ "$checks" = "[" ] || checks="${checks},"
   checks="${checks}{\"name\":\"${name}\",\"pass\":${pass},\"detail\":\"${detail}\"}]"
   max=$((max + 1))
-  [ "$pass" = "true" ] && score=$((score + 1))
+  if [ "$pass" = "true" ]; then score=$((score + 1)); fi
 }
 
 # Check 1: Deployment exists
@@ -44,6 +44,8 @@ pods_status=$(kubectl --kubeconfig "$KUBECONFIG" get pods -n "$NS" -l app=mem-st
 if [ -n "$pods_status" ]; then
   running_count=$(echo "$pods_status" | jq '.items | map(select(.status.phase=="Running" and .status.containerStatuses[0].ready==true and .status.containerStatuses[0].restartCount==0)) | length' 2>/dev/null || echo 0)
   total_replicas=$(kubectl --kubeconfig "$KUBECONFIG" get deployment "$DEPLOY" -n "$NS" -o jsonpath='{.spec.replicas}' 2>/dev/null || echo 0)
+  running_count=${running_count:-0}
+  total_replicas=${total_replicas:-0}
   
   if [ "$running_count" -ge "$total_replicas" ] && [ "$total_replicas" -gt 0 ]; then
     add_check "pods-healthy" "true" "Pods are healthy and running with zero restarts"

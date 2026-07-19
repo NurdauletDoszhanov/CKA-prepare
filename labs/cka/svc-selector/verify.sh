@@ -26,7 +26,7 @@ add_check() {
   [ "$checks" = "[" ] || checks="${checks},"
   checks="${checks}{\"name\":\"${name}\",\"pass\":${pass},\"detail\":\"${detail}\"}]"
   max=$((max + 1))
-  [ "$pass" = "true" ] && score=$((score + 1))
+  if [ "$pass" = "true" ]; then score=$((score + 1)); fi
 }
 
 # Check 1 — Service exists
@@ -49,10 +49,14 @@ else
 fi
 
 # Check 3 — Endpoints exist
-ep_count=$(kubectl --kubeconfig "$KUBECONFIG" get endpoints "$SVC" -n "$NS" \
-  -o jsonpath='{.subsets[0].addresses}' 2>/dev/null | grep -c '"ip"' || echo 0)
+ep_raw=$(kubectl --kubeconfig "$KUBECONFIG" get endpoints "$SVC" -n "$NS" \
+  -o jsonpath='{.subsets[0].addresses[*].ip}' 2>/dev/null || true)
+ep_count=0
+if [ -n "$ep_raw" ]; then
+  ep_count=$(printf '%s\n' $ep_raw | wc -w | tr -d ' ')
+fi
 
-if [ "$ep_count" -gt 0 ]; then
+if [ "${ep_count:-0}" -gt 0 ]; then
   add_check "has-endpoints" "true" "${ep_count} endpoint(s) found"
 else
   add_check "has-endpoints" "false" "No endpoints — Service is not routing to any Pods"

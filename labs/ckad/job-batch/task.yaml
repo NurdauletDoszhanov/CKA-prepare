@@ -1,0 +1,38 @@
+id: job-batch
+cert: ckad
+domain: batch-jobs
+weight: 3
+context: cluster-1
+title: "Create a Batch Job"
+prompt: |
+  In namespace **batch-lab**, create a Job named **pi-job** that:
+
+  1. Uses image **perl:5.34**
+  2. Runs command: `perl -Mbignum=bpi -wle 'print bpi(2000)'`
+  3. Completes successfully (`completions: 1`, `parallelism: 1`)
+  4. Retries on failure with `backoffLimit: 3`
+
+  Wait until the Job reports a successful completion.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  kubectl create namespace batch-lab --dry-run=client -o yaml | kubectl apply -f -
+  kubectl apply -f - <<'EOF'
+  apiVersion: batch/v1
+  kind: Job
+  metadata:
+    name: pi-job
+    namespace: batch-lab
+  spec:
+    backoffLimit: 3
+    completions: 1
+    parallelism: 1
+    template:
+      spec:
+        restartPolicy: Never
+        containers:
+          - name: pi
+            image: perl:5.34
+            command: ["perl", "-Mbignum=bpi", "-wle", "print bpi(2000)"]
+  EOF
+  kubectl wait --for=condition=complete job/pi-job -n batch-lab --timeout=180s
