@@ -1,0 +1,37 @@
+id: readiness-probe
+cert: ckad
+domain: application-health
+weight: 3
+context: cluster-1
+title: "Fix Pod Readiness Probe"
+prompt: |
+  A Pod named **health-app** in namespace **prod-api** is running but is not marked as `Ready` because its readiness probe is misconfigured.
+
+  1. The container runs an HTTP server on port **80**.
+  2. The readiness probe should perform an HTTP GET request to path `/` on port **80**.
+  3. The readiness probe should have `initialDelaySeconds: 5` and `periodSeconds: 10`.
+
+  Fix the readiness probe in the Pod so that it passes the readiness check and becomes Ready. 
+
+  Since Pod specs are mostly immutable, you will need to delete and recreate the Pod (or update it accordingly).
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. Inspect the Pod in the namespace prod-api:
+     kubectl get pod health-app -n prod-api -o yaml > pod.yaml
+
+  2. Look at the readinessProbe section. It is configured to port 8080 and path /healthz, which is incorrect.
+  
+  3. Edit pod.yaml and update the readinessProbe to:
+     readinessProbe:
+       httpGet:
+         path: /
+         port: 80
+       initialDelaySeconds: 5
+       periodSeconds: 10
+
+  4. Delete the existing pod:
+     kubectl delete pod health-app -n prod-api
+
+  5. Recreate the pod:
+     kubectl apply -f pod.yaml
