@@ -1,8 +1,8 @@
 id: configmap-env
 cert: cka
-domain: configuration
+domain: workloads-scheduling
 weight: 3
-context: cluster-1
+context: cluster-2
 title: "Expose ConfigMap Values as Environment Variables"
 prompt: |
   Namespace **config-lab** already contains a ConfigMap named **app-config**

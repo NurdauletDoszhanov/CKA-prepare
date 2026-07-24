@@ -8,4 +8,4 @@ while [ ! -s "$kubeconfig" ]; do
   sleep 2
 done
 
-exec bash -l
+exec bash --rcfile "${HOME}/.bashrc" -i

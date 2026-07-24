@@ -1,0 +1,36 @@
+id: block-privileged-pod
+cert: cks
+domain: minimize-microservice-vulnerabilities
+weight: 4
+context: cluster-1
+title: "Prevent Privileged Containers From Running"
+prompt: |
+  Namespace **web-frontend** contains a Deployment named **catalog-web**
+  serving a normal, unprivileged web catalog application. Its pod template
+  currently sets `securityContext.privileged: true` and adds the
+  **SYS_ADMIN** capability on the container — neither of which this
+  application needs. This is an unnecessary and dangerous privilege
+  escalation vector: a compromised container with `privileged: true` and
+  `SYS_ADMIN` can effectively take over the node.
+
+  Update the Deployment **catalog-web** so its container:
+
+  - Does **not** set `privileged: true` (remove it or set it to `false`)
+  - Does **not** add the **SYS_ADMIN** capability (remove it from
+    `capabilities.add`)
+
+  After the fix, the Deployment's pods must still be **Running** and
+  **Ready**. Do not change the container image or the number of replicas.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. kubectl get deployment catalog-web -n web-frontend -o yaml
+  2. kubectl patch deployment catalog-web -n web-frontend --type=json -p='[
+       {"op":"remove","path":"/spec/template/spec/containers/0/securityContext/privileged"},
+       {"op":"remove","path":"/spec/template/spec/containers/0/securityContext/capabilities"}
+     ]'
+     (or kubectl edit deployment catalog-web -n web-frontend and delete the
+     privileged: true line and the capabilities.add: [SYS_ADMIN] block)
+  3. kubectl rollout status deployment/catalog-web -n web-frontend
+  4. Verify: kubectl get deployment catalog-web -n web-frontend \
+       -o jsonpath='{.spec.template.spec.containers[0].securityContext}'

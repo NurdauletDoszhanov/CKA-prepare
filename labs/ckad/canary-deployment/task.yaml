@@ -1,0 +1,56 @@
+id: canary-deployment
+cert: ckad
+domain: app-deployment
+weight: 5
+context: cluster-1
+title: "Implement a Canary Release"
+prompt: |
+  Namespace **canary-lab** contains a stable Deployment named **web-stable**
+  with **4** replicas, labeled `app: web, track: stable`, running image
+  `nginx:1.25-alpine`. A Service named **web-svc** already selects Pods by
+  `app: web` only (not by `track`), so it fronts every Pod that carries the
+  `app: web` label regardless of track.
+
+  Roll out a **canary** release:
+
+  1. Create a Deployment named **web-canary** with exactly **1** replica.
+  2. Label its Pods `app: web, track: canary`.
+  3. Use the newer image `nginx:1.27-alpine`.
+
+  Because both Deployments' Pods carry `app: web`, the existing Service
+  **web-svc** will automatically load-balance a minority of traffic to the
+  canary. Do not change the Service's selector, and do not modify
+  **web-stable**.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  kubectl apply -f - <<'EOF'
+  apiVersion: apps/v1
+  kind: Deployment
+  metadata:
+    name: web-canary
+    namespace: canary-lab
+    labels:
+      app: web
+      track: canary
+  spec:
+    replicas: 1
+    selector:
+      matchLabels:
+        app: web
+        track: canary
+    template:
+      metadata:
+        labels:
+          app: web
+          track: canary
+      spec:
+        containers:
+          - name: web
+            image: nginx:1.27-alpine
+            ports:
+              - containerPort: 80
+  EOF
+
+  kubectl rollout status deployment/web-canary -n canary-lab --timeout=120s
+  kubectl get endpoints web-svc -n canary-lab -o yaml

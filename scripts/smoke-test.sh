@@ -2,7 +2,7 @@
 set -eu
 
 endpoint="${SIMULATOR_URL:-http://127.0.0.1:30080}"
-timeout="${SMOKE_TIMEOUT:-300}"
+timeout="${SMOKE_TIMEOUT:-600}"
 interval=5
 elapsed=0
 

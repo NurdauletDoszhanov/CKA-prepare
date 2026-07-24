@@ -1,0 +1,38 @@
+id: restrict-exec-via-rbac
+cert: cks
+domain: monitoring-logging-runtime-security
+weight: 4
+context: cluster-3
+title: "Prevent Interactive Exec Access to Pods"
+prompt: |
+  Namespace **prod-workloads** contains a Role named **oncall-viewer** and a
+  RoleBinding named **oncall-viewer-binding** that binds it to the group
+  **oncall-team**. The Role was meant to give the on-call rotation
+  read-only visibility into pods, but it currently also grants
+  `create` on `pods/exec` (and `pods/attach`) — meaning anyone in
+  **oncall-team** can get an interactive shell inside any production pod in
+  this namespace. That is far more access than "read-only visibility"
+  should allow, and is a runtime-security risk (arbitrary code execution
+  inside live containers, tampering, log/evidence destruction).
+
+  Edit the **oncall-viewer** Role so that:
+
+  - `create` on `pods/exec` and `pods/attach` is **removed**
+  - **get**, **list**, and **watch** on `pods` (and `pods/log`) are still
+    allowed
+
+  Do not delete the Role, the RoleBinding, or the **oncall-team** group
+  binding itself — only change what the Role permits.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. kubectl get role oncall-viewer -n prod-workloads -o yaml
+  2. kubectl edit role oncall-viewer -n prod-workloads
+     - remove the rule (or the pods/exec, pods/attach resources) that grants
+       "create" on pods/exec and pods/attach
+     - keep the rule granting get/list/watch on pods and pods/log
+  3. Verify:
+     kubectl auth can-i create pods/exec -n prod-workloads \
+       --as=oncall-user --as-group=oncall-team
+     kubectl auth can-i get pods -n prod-workloads \
+       --as=oncall-user --as-group=oncall-team

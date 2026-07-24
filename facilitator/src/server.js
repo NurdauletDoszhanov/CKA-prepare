@@ -1,6 +1,7 @@
 import express from "express";
 import { spawn } from "node:child_process";
-import { access, readFile, readdir, stat } from "node:fs/promises";
+import { access, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parse as parseYAML } from "yaml";
 
@@ -10,6 +11,7 @@ const kubeconfig = process.env.KUBECONFIG ?? "/shared/config";
 const resetScript = "/usr/src/facilitator/scripts/reset-cluster.sh";
 const ensureScript = "/usr/src/facilitator/scripts/ensure-cluster.sh";
 const labsRoot = process.env.LABS_ROOT ?? "/usr/src/facilitator/labs";
+const clusterContexts = ["cluster-1", "cluster-2", "cluster-3"];
 
 let provisionInFlight = null;
 let startupError = null;
@@ -86,6 +88,31 @@ async function kubeconfigExists() {
   }
 }
 
+// Builds a single-context kubeconfig scoped to `context`, so a spawned
+// setup/verify script can't accidentally run against whatever context the
+// candidate's own terminal currently has selected.
+async function writeScopedKubeconfig(context) {
+  const { stdout } = await run("kubectl", [
+    "--kubeconfig",
+    kubeconfig,
+    "config",
+    "view",
+    "--minify",
+    "--flatten",
+    "--context",
+    context
+  ], { quiet: true });
+
+  const dir = await mkdtemp(join(tmpdir(), "lab-kubeconfig-"));
+  const path = join(dir, "config");
+  await writeFile(path, stdout, { mode: 0o600 });
+
+  return {
+    path,
+    cleanup: () => rm(dir, { recursive: true, force: true })
+  };
+}
+
 async function getClusterStatus() {
   const hasKubeconfig = await kubeconfigExists();
 
@@ -98,22 +125,30 @@ async function getClusterStatus() {
   }
 
   try {
-    const { stdout } = await run("kubectl", [
-      "--kubeconfig",
-      kubeconfig,
-      "get",
-      "nodes",
-      "-o",
-      "json"
-    ], { quiet: true });
-    const parsed = JSON.parse(stdout);
-    const nodes = parsed.items.map((node) => ({
-      name: node.metadata.name,
-      ready: node.status.conditions.some((condition) => (
-        condition.type === "Ready" && condition.status === "True"
-      )),
-      version: node.status.nodeInfo.kubeletVersion
-    }));
+    const nodes = [];
+    for (const context of clusterContexts) {
+      const { stdout } = await run("kubectl", [
+        "--kubeconfig",
+        kubeconfig,
+        "--context",
+        context,
+        "get",
+        "nodes",
+        "-o",
+        "json"
+      ], { quiet: true });
+      const parsed = JSON.parse(stdout);
+      for (const node of parsed.items) {
+        nodes.push({
+          name: node.metadata.name,
+          context,
+          ready: node.status.conditions.some((condition) => (
+            condition.type === "Ready" && condition.status === "True"
+          )),
+          version: node.status.nodeInfo.kubeletVersion
+        });
+      }
+    }
 
     return {
       state: nodes.length > 0 && nodes.every((node) => node.ready) ? "ready" : "not-ready",
@@ -262,13 +297,15 @@ app.get("/api/labs/:cert/:id", async (req, res) => {
 });
 
 app.post("/api/labs/:cert/:id/setup", async (req, res) => {
+  let scoped;
   try {
     const labDir = join(labsRoot, req.params.cert, req.params.id);
     const task = await loadTask(labDir);
     const scriptPath = join(labDir, task.setup);
-    appendLog("stdout", Buffer.from(`[runner] Setting up lab: ${task.id}\n`));
+    appendLog("stdout", Buffer.from(`[runner] Setting up lab: ${task.id} (context: ${task.context || "cluster-1"})\n`));
+    scoped = await writeScopedKubeconfig(task.context || "cluster-1");
     const result = await run("bash", [scriptPath], {
-      env: { ...process.env, KUBECONFIG: kubeconfig },
+      env: { ...process.env, KUBECONFIG: scoped.path },
     });
     res.json({
       ok: true,
@@ -282,17 +319,21 @@ app.post("/api/labs/:cert/:id/setup", async (req, res) => {
       stdout: error.stdout,
       stderr: error.stderr,
     });
+  } finally {
+    if (scoped) await scoped.cleanup();
   }
 });
 
 app.post("/api/labs/:cert/:id/verify", async (req, res) => {
+  let scoped;
   try {
     const labDir = join(labsRoot, req.params.cert, req.params.id);
     const task = await loadTask(labDir);
     const scriptPath = join(labDir, task.verify);
-    appendLog("stdout", Buffer.from(`[runner] Verifying lab: ${task.id}\n`));
+    appendLog("stdout", Buffer.from(`[runner] Verifying lab: ${task.id} (context: ${task.context || "cluster-1"})\n`));
+    scoped = await writeScopedKubeconfig(task.context || "cluster-1");
     const result = await run("bash", [scriptPath], {
-      env: { ...process.env, KUBECONFIG: kubeconfig },
+      env: { ...process.env, KUBECONFIG: scoped.path },
     });
     // Last line of stdout is the grading JSON
     const lines = result.stdout.trim().split("\n");
@@ -311,6 +352,8 @@ app.post("/api/labs/:cert/:id/verify", async (req, res) => {
       stdout: error.stdout,
       stderr: error.stderr,
     });
+  } finally {
+    if (scoped) await scoped.cleanup();
   }
 });
 
@@ -326,9 +369,11 @@ app.post("/api/grade", async (_req, res) => {
       const scriptPath = join(labDir, lab.verify);
       const weight = Number(lab.weight) > 0 ? Number(lab.weight) : 1;
 
+      let scoped;
       try {
+        scoped = await writeScopedKubeconfig(lab.context || "cluster-1");
         const result = await run("bash", [scriptPath], {
-          env: { ...process.env, KUBECONFIG: kubeconfig },
+          env: { ...process.env, KUBECONFIG: scoped.path },
           quiet: true
         });
 
@@ -365,6 +410,8 @@ app.post("/api/grade", async (_req, res) => {
           ok: false
         });
         totalMax += weight;
+      } finally {
+        if (scoped) await scoped.cleanup();
       }
     }
 

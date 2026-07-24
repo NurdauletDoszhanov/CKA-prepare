@@ -2,6 +2,7 @@
 
 CERT ?= cka
 ID ?=
+CONTEXT ?= cluster-1
 ENDPOINT ?= http://127.0.0.1:30080
 IMAGE_TAG ?= latest
 
@@ -20,7 +21,7 @@ help:
 	@echo "  make seed ID=svc-selector CERT=cka"
 	@echo "  make verify ID=svc-selector CERT=cka"
 	@echo "  make grade              Run overall grading"
-	@echo "  make new-lab CERT=cka ID=my-lab"
+	@echo "  make new-lab CERT=cka ID=my-lab [CONTEXT=cluster-1]"
 	@echo ""
 	@echo "Packaging:"
 	@echo "  make package            Build local images tagged :$(IMAGE_TAG)"
@@ -45,7 +46,7 @@ grade:
 	./scripts/grade.sh
 
 new-lab:
-	./scripts/new-lab.sh "$(CERT)" "$(ID)"
+	./scripts/new-lab.sh "$(CERT)" "$(ID)" "$(CONTEXT)"
 
 labs:
 	@curl -fsS "$(ENDPOINT)/api/labs" | python3 -m json.tool

@@ -2,7 +2,7 @@ id: svc-selector
 cert: cka
 domain: services-networking
 weight: 4
-context: cluster-1
+context: cluster-2
 title: "Fix the Service Selector"
 prompt: |
   A Deployment named **web-app** in the **default** namespace is running

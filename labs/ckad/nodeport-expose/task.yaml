@@ -1,0 +1,33 @@
+id: nodeport-expose
+cert: ckad
+domain: services-networking
+weight: 3
+context: cluster-1
+title: "Expose a Deployment via NodePort"
+prompt: |
+  Namespace **nodeport-lab** contains a Deployment named **web** whose Pods
+  declare `containerPort: 8080`, labeled `app: web`.
+
+  A Service named **web-svc** of `type: NodePort` already selects
+  `app: web`, but its `targetPort` is set to **80** instead of **8080** —
+  a mismatch that means the Service cannot actually reach the container's
+  listening port.
+
+  Fix the Service **web-svc** so that `spec.ports[0].targetPort` is
+  **8080**, matching the Deployment's `containerPort`. Do not change
+  `spec.type` or the Service's `port`/`selector`.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. Inspect the mismatch:
+     kubectl get deployment web -n nodeport-lab \
+       -o jsonpath='{.spec.template.spec.containers[0].ports[0].containerPort}'
+     kubectl get svc web-svc -n nodeport-lab -o jsonpath='{.spec.ports[0].targetPort}'
+
+  2. Patch the Service's targetPort:
+     kubectl patch svc web-svc -n nodeport-lab --type='json' -p='[
+       {"op":"replace","path":"/spec/ports/0/targetPort","value":8080}
+     ]'
+
+  3. Confirm the Service now has endpoints:
+     kubectl get endpoints web-svc -n nodeport-lab

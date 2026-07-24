@@ -2,7 +2,7 @@ id: pv-claim
 cert: cka
 domain: storage
 weight: 3
-context: cluster-1
+context: cluster-3
 title: "Fix the Bound Storage Claim"
 prompt: |
   A PersistentVolumeClaim named **mysql-pvc** in the **storage** namespace is

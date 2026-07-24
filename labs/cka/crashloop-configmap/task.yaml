@@ -1,0 +1,45 @@
+id: crashloop-configmap
+cert: cka
+domain: troubleshooting
+weight: 3
+context: cluster-3
+title: "Fix a CrashLoop from a Missing ConfigMap Key"
+prompt: |
+  A Deployment named **config-app** in the namespace **cm-crashloop** is
+  failing to start. Its Pods are stuck in `CreateContainerConfigError` /
+  `CrashLoopBackOff`.
+
+  The container defines an environment variable **LOG_LEVEL** sourced from
+  the ConfigMap **app-config** via `configMapKeyRef`, but the referenced key
+  does not exist in that ConfigMap.
+
+  Fix the issue so the Pods start successfully. You may either add the
+  missing key to the ConfigMap **app-config**, or correct the key name
+  referenced by the Deployment — whichever you choose, the end result must
+  be a healthy, Running Pod.
+
+  Do not change the container image.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. Inspect the failing pods:
+     kubectl get pods -n cm-crashloop
+
+  2. Describe a pod to see the CreateContainerConfigError reason:
+     kubectl describe pod <pod-name> -n cm-crashloop
+
+  3. Inspect the ConfigMap to see which keys actually exist:
+     kubectl get configmap app-config -n cm-crashloop -o yaml
+
+  4. Option A — add the missing key to the ConfigMap:
+     kubectl patch configmap app-config -n cm-crashloop \
+       --type merge -p '{"data":{"LOG_LEVEL":"info"}}'
+
+     Option B — fix the Deployment's env var to reference the key that
+     actually exists (APP_MODE):
+     kubectl edit deployment config-app -n cm-crashloop
+     # under spec.template.spec.containers[0].env, change
+     # configMapKeyRef.key from "LOG_LEVEL" to "APP_MODE"
+
+  5. Wait for the rollout to complete and confirm the pod is Running:
+     kubectl rollout status deployment/config-app -n cm-crashloop

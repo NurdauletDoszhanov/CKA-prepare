@@ -1,0 +1,38 @@
+id: clusterrole-crossns
+cert: cka
+domain: cluster-architecture
+weight: 4
+context: cluster-1
+title: "Grant Cross-Namespace Read Access with a ClusterRole"
+prompt: |
+  A ServiceAccount named **log-reader** exists in namespace **rbac-cross**.
+  It currently has a namespace-scoped Role/RoleBinding that only lets it
+  read Pods inside **rbac-cross** itself — but the monitoring tool that
+  uses this ServiceAccount needs to **get**, **list**, and **watch** Pods
+  across **all namespaces** in the cluster.
+
+  Create a **ClusterRole** and a **ClusterRoleBinding** so that the
+  **log-reader** ServiceAccount (in namespace **rbac-cross**) can get,
+  list, and watch Pods in every namespace.
+
+  You may leave the existing namespace-scoped Role/RoleBinding in place.
+  Do not grant any permissions beyond get/list/watch on pods.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. Confirm the ServiceAccount only has namespace-scoped access:
+     kubectl auth can-i list pods --as=system:serviceaccount:rbac-cross:log-reader --all-namespaces
+     # → no
+
+  2. Create a ClusterRole granting get/list/watch on pods:
+     kubectl create clusterrole pod-reader-global \
+       --verb=get,list,watch --resource=pods
+
+  3. Bind it to the ServiceAccount cluster-wide:
+     kubectl create clusterrolebinding log-reader-global-binding \
+       --clusterrole=pod-reader-global \
+       --serviceaccount=rbac-cross:log-reader
+
+  4. Verify:
+     kubectl auth can-i list pods --as=system:serviceaccount:rbac-cross:log-reader --all-namespaces
+     # → yes

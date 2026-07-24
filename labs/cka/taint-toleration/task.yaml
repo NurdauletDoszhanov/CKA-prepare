@@ -1,0 +1,33 @@
+id: taint-toleration
+cert: cka
+domain: workloads-scheduling
+weight: 4
+context: cluster-3
+title: "Schedule Pods using Tolerations"
+prompt: |
+  The node **k3d-exam-server-0** has been tainted with `tier=backend:NoSchedule`.
+
+  A Deployment named **backend-app** in the namespace **hr-app** is currently stuck in `Pending` state because its pods cannot schedule due to this taint.
+
+  Update the Deployment **backend-app** so that its Pods can be scheduled on the tainted node by adding the appropriate toleration. 
+
+  Do not remove the taint from the node.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. Inspect the Deployment and Pods in the hr-app namespace:
+     kubectl get pods -n hr-app
+
+  2. You will see pods are Pending. Describe one to see the scheduling failure (taint/toleration mismatch).
+  
+  3. Edit the Deployment backend-app:
+     kubectl edit deployment backend-app -n hr-app
+
+  4. In the pod template spec (spec.template.spec), add the following tolerations block:
+     tolerations:
+     - key: "tier"
+       operator: "Equal"
+       value: "backend"
+       effect: "NoSchedule"
+
+  5. Save and exit. The pods will rollout and schedule onto the tainted node.

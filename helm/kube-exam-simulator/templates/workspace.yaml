@@ -38,8 +38,6 @@ spec:
               value: "{{ include "kube-exam-simulator.fullname" . }}-dind"
             - name: K3D_API_PORT
               value: "6550"
-            - name: K3D_CLUSTER_NAME
-              value: "exam"
             - name: K3S_IMAGE
               value: {{ .Values.cluster.k3sImage | quote }}
             - name: KUBECONFIG

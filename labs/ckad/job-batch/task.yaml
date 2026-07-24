@@ -1,8 +1,8 @@
 id: job-batch
 cert: ckad
-domain: batch-jobs
+domain: app-design-build
 weight: 3
-context: cluster-1
+context: cluster-3
 title: "Create a Batch Job"
 prompt: |
   In namespace **batch-lab**, create a Job named **pi-job** that:

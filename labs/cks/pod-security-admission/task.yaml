@@ -1,0 +1,71 @@
+id: pod-security-admission
+cert: cks
+domain: minimize-microservice-vulnerabilities
+weight: 5
+context: cluster-3
+title: "Enforce the Restricted Pod Security Standard"
+prompt: |
+  Namespace **secure-checkout** has been labeled to enforce the built-in
+  **restricted** Pod Security Standard
+  (`pod-security.kubernetes.io/enforce: restricted`).
+
+  A manifest for a Pod named **checkout-worker** was written before this
+  label was applied and violates the restricted profile — it runs as root
+  with no `securityContext` hardening, so the API server **rejects** it at
+  admission time. You can find the offending manifest reasoning in the
+  cluster: attempting `kubectl apply` against the manifest below currently
+  fails.
+
+  ```yaml
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: checkout-worker
+    namespace: secure-checkout
+  spec:
+    containers:
+      - name: worker
+        image: busybox:1.36
+        command: ["sh", "-c", "sleep 3600"]
+  ```
+
+  Fix the Pod spec so it complies with the **restricted** Pod Security
+  Standard and (re)apply it:
+
+  - `securityContext.runAsNonRoot: true` with a non-zero `runAsUser`
+  - `securityContext.allowPrivilegeEscalation: false`
+  - `securityContext.capabilities.drop: ["ALL"]`
+  - `securityContext.seccompProfile.type: RuntimeDefault`
+  - No `hostPath` volumes
+
+  The Pod must exist and reach **Running** — proving it was actually
+  admitted under the `restricted` policy. Do not remove or loosen the
+  namespace's `pod-security.kubernetes.io/enforce` label.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. kubectl get namespace secure-checkout -o jsonpath='{.metadata.labels}'
+  2. Apply a corrected Pod manifest:
+       apiVersion: v1
+       kind: Pod
+       metadata:
+         name: checkout-worker
+         namespace: secure-checkout
+       spec:
+         securityContext:
+           runAsNonRoot: true
+           runAsUser: 1000
+           seccompProfile:
+             type: RuntimeDefault
+         containers:
+           - name: worker
+             image: busybox:1.36
+             command: ["sh", "-c", "sleep 3600"]
+             securityContext:
+               allowPrivilegeEscalation: false
+               capabilities:
+                 drop: ["ALL"]
+     kubectl apply -f checkout-worker.yaml
+  3. Verify: kubectl get pod checkout-worker -n secure-checkout -o wide
+     kubectl get pod checkout-worker -n secure-checkout \
+       -o jsonpath='{.spec.securityContext.runAsNonRoot}'

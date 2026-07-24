@@ -1,0 +1,47 @@
+id: pod-scheduling-failure
+cert: cka
+domain: troubleshooting
+weight: 3
+context: cluster-2
+title: "Troubleshoot a Pod Stuck in Pending"
+prompt: |
+  A Deployment named **web-front** in the namespace **sched-fail** is stuck
+  in `Pending` state. Its Pods cannot be scheduled onto the single available
+  node because the container's resource **requests** are far larger than
+  the node can ever provide.
+
+  Investigate why the Pods are unschedulable, then reduce the container's
+  CPU and memory **requests** in the Deployment template to sane values
+  (e.g. well under what a small node provides) so the Pods schedule and
+  reach `Running`/`Ready` state.
+
+  Do not change the image or the number of replicas.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. Check the Deployment's pods:
+     kubectl get pods -n sched-fail
+
+  2. Describe a Pending pod to see the scheduling failure reason:
+     kubectl describe pod <pod-name> -n sched-fail
+     # Look for: "Insufficient cpu" / "Insufficient memory" in the Events
+
+  3. Check the node's allocatable resources for reference:
+     kubectl describe node k3d-exam-server-0 | grep -A5 Allocatable
+
+  4. Edit the Deployment and reduce the requests:
+     kubectl edit deployment web-front -n sched-fail
+
+     Change:
+       resources:
+         requests:
+           cpu: "10"
+           memory: "32Gi"
+     To something reasonable, e.g.:
+       resources:
+         requests:
+           cpu: "100m"
+           memory: "64Mi"
+
+  5. Confirm the rollout completes and pods are Running:
+     kubectl rollout status deployment/web-front -n sched-fail

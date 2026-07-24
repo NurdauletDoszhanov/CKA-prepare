@@ -1,0 +1,55 @@
+id: networkpolicy-namespace-isolation
+cert: ckad
+domain: services-networking
+weight: 4
+context: cluster-3
+title: "Isolate Namespace Traffic with a NetworkPolicy"
+prompt: |
+  Two namespaces exist:
+
+  - **team-a-net** runs a Deployment **app-a** behind a Service **svc-a**
+    on port **80**.
+  - **team-b-net** runs a test Pod **client-b**.
+
+  Right now there is no NetworkPolicy in **team-a-net**, so any Pod from
+  any namespace (including **client-b** in **team-b-net**) can reach
+  **svc-a**.
+
+  Create a NetworkPolicy named **deny-cross-namespace** in namespace
+  **team-a-net** that:
+
+  1. Applies to **all** Pods in the namespace (an empty `podSelector`).
+  2. Allows **ingress** only from other Pods **within team-a-net itself**
+     (no `namespaceSelector`, so cross-namespace traffic — including from
+     **team-b-net** — is denied).
+  3. Sets `policyTypes: [Ingress]`.
+
+  Do not modify or delete the **app-a** Deployment, **svc-a** Service, or
+  the **team-b-net** namespace.
+
+  Note: this k3d cluster runs its default CNI without NetworkPolicy
+  enforcement guaranteed, so grading validates the NetworkPolicy **object's
+  spec** (podSelector / policyTypes / ingress rules) rather than live
+  packet-level connectivity.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  kubectl apply -f - <<'EOF'
+  apiVersion: networking.k8s.io/v1
+  kind: NetworkPolicy
+  metadata:
+    name: deny-cross-namespace
+    namespace: team-a-net
+  spec:
+    podSelector: {}
+    policyTypes:
+      - Ingress
+    ingress:
+      - from:
+          - podSelector: {}
+  EOF
+
+  # podSelector: {} on the policy applies it to every Pod in team-a-net.
+  # An ingress "from" entry with only a podSelector (no namespaceSelector)
+  # matches Pods in the *same* namespace as the policy — so Pods in
+  # team-b-net (or any other namespace) are no longer allowed in.

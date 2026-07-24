@@ -1,6 +1,6 @@
 id: pod-resources
 cert: cka
-domain: scheduling-eviction
+domain: troubleshooting
 weight: 3
 context: cluster-1
 title: "Troubleshoot Memory Crash Loop"

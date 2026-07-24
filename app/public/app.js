@@ -1,4 +1,6 @@
 // ── Selectors ──────────────────────────────────────────────────────
+const examPicker = document.querySelector("#exam-picker");
+const appContainer = document.querySelector("#app-container");
 const statusPhase = document.querySelector("#status-phase");
 const statusCluster = document.querySelector("#status-cluster");
 const statusGrading = document.querySelector("#status-grading");
@@ -9,6 +11,7 @@ const labDetailsContainer = document.querySelector("#lab-details-container");
 const labBadgeCert = document.querySelector("#lab-badge-cert");
 const labBadgeWeight = document.querySelector("#lab-badge-weight");
 const labBadgeDomain = document.querySelector("#lab-badge-domain");
+const labBadgeContext = document.querySelector("#lab-badge-context");
 const labTitle = document.querySelector("#lab-title");
 const labPrompt = document.querySelector("#lab-prompt");
 const btnLabSetup = document.querySelector("#btn-lab-setup");
@@ -26,6 +29,11 @@ const tabTerminal = document.querySelector("#tab-terminal");
 const tabDesktop = document.querySelector("#tab-desktop");
 const terminalOverlay = document.querySelector("#terminal-overlay");
 const btnActivateTerminal = document.querySelector("#btn-activate-terminal");
+
+// ── Exam / Cert State ─────────────────────────────────────────────
+let selectedCert = null; // "cka" | "ckad" | "cks"
+let allLabs = [];
+let currentLab = null;
 
 // ── Timer State ────────────────────────────────────────────────────
 let timeLeftSeconds = 120 * 60; // 120 minutes
@@ -87,9 +95,6 @@ btnTimerToggle.addEventListener("click", () => {
   }
 });
 
-// Start timer on load
-startTimer();
-
 // ── Logger Helper ──────────────────────────────────────────────────
 function appendLog(text) {
   const timestamp = new Date().toLocaleTimeString();
@@ -130,30 +135,84 @@ async function refreshStatus() {
   }
 }
 
-// ── Load Lab Tasks ────────────────────────────────────────────────
-let allLabs = [];
-
-async function loadLabs() {
+// ── Exam Picker ───────────────────────────────────────────────────
+async function fetchAllLabs() {
   try {
     const response = await fetch("/api/labs");
     if (!response.ok) throw new Error("Failed to fetch labs list.");
     const data = await response.json();
     allLabs = data.labs ?? [];
-    
-    labSelect.innerHTML = `<option value="" disabled selected>-- Select a Task --</option>`;
-    
-    allLabs.forEach(lab => {
-      const option = document.createElement("option");
-      option.value = `${lab.cert}/${lab.id}`;
-      option.textContent = `[${lab.cert.toUpperCase()}] ${lab.title}`;
-      labSelect.appendChild(option);
-    });
   } catch (error) {
-    appendLog(`Error loading labs: ${error.message}`);
-    labSelect.innerHTML = `<option value="" disabled>Error loading tasks</option>`;
+    allLabs = [];
   }
 }
 
+function updatePickerCounts() {
+  const ckaCount = allLabs.filter(l => l.cert === "cka").length;
+  const ckadCount = allLabs.filter(l => l.cert === "ckad").length;
+  const cksCount = allLabs.filter(l => l.cert === "cks").length;
+  
+  const el = (id, val) => { const e = document.getElementById(id); if (e) e.textContent = val; };
+  el("cka-task-count", `${ckaCount} task${ckaCount !== 1 ? "s" : ""}`);
+  el("ckad-task-count", `${ckadCount} task${ckadCount !== 1 ? "s" : ""}`);
+  el("cks-task-count", `${cksCount} task${cksCount !== 1 ? "s" : ""}`);
+}
+
+function selectCert(cert) {
+  selectedCert = cert;
+  
+  // Hide picker, show app
+  examPicker.style.display = "none";
+  appContainer.style.display = "flex";
+  
+  // Highlight the active cert pill
+  document.querySelectorAll(".cert-pill").forEach(pill => {
+    pill.classList.toggle("active", pill.dataset.cert === cert);
+  });
+  
+  // Populate lab dropdown filtered by cert
+  populateLabDropdown();
+  
+  // Reset report and lab details on switch
+  labDetailsContainer.style.display = "none";
+  reportContainer.style.display = "none";
+  
+  // Start timer on first cert selection
+  if (!timerRunning && timeLeftSeconds > 0) {
+    startTimer();
+  }
+  
+  appendLog(`Certification selected: ${cert.toUpperCase()}`);
+}
+
+function populateLabDropdown() {
+  const filtered = allLabs.filter(lab => lab.cert === selectedCert);
+  
+  labSelect.innerHTML = `<option value="" disabled selected>-- Select a Task (${filtered.length} available) --</option>`;
+  
+  filtered.forEach(lab => {
+    const option = document.createElement("option");
+    option.value = `${lab.cert}/${lab.id}`;
+    option.textContent = `${lab.title}`;
+    labSelect.appendChild(option);
+  });
+}
+
+// Exam picker card click handlers
+document.querySelectorAll(".exam-card").forEach(card => {
+  card.addEventListener("click", () => {
+    selectCert(card.dataset.cert);
+  });
+});
+
+// Cert switcher pill handlers
+document.querySelectorAll(".cert-pill").forEach(pill => {
+  pill.addEventListener("click", () => {
+    selectCert(pill.dataset.cert);
+  });
+});
+
+// ── Lab selection ─────────────────────────────────────────────────
 labSelect.addEventListener("change", async (e) => {
   const [cert, id] = e.target.value.split("/");
   await displayLabDetails(cert, id);
@@ -165,11 +224,13 @@ async function displayLabDetails(cert, id) {
     const response = await fetch(`/api/labs/${cert}/${id}`);
     if (!response.ok) throw new Error("Could not load details");
     const lab = await response.json();
+    currentLab = lab;
 
     // Fill badges & content
     labBadgeCert.textContent = lab.cert.toUpperCase();
     labBadgeWeight.textContent = `Weight: ${lab.weight ?? 1}`;
     labBadgeDomain.textContent = lab.domain ?? "Core";
+    labBadgeContext.textContent = `Context: ${lab.context ?? "cluster-1"}`;
     labTitle.textContent = lab.title;
     
     // Parse formatting (e.g. bold code styling)
@@ -205,8 +266,10 @@ async function runLabSetup(cert, id) {
     }
     
     appendLog(`[${id}] Seeding complete. Instructions loaded.`);
+    const context = currentLab?.context ?? "cluster-1";
+    appendLog(`Run "kubectl config use-context ${context}" in the terminal before working on this task.`);
     appendLog(`Prompt:\n${result.prompt}`);
-    
+
     // Auto load terminal
     activateConsole();
   } catch (error) {
@@ -259,17 +322,23 @@ async function runOverallGrading() {
       throw new Error(result.error || `HTTP ${response.status}`);
     }
     
-    appendLog(`Overall Grading Complete! Score: ${result.score}/${result.max} (${result.percentage}%)`);
+    // Filter results to only the selected cert
+    const certLabs = (result.labs ?? []).filter(lab => lab.cert === selectedCert);
+    let certScore = 0, certMax = 0;
+    certLabs.forEach(lab => { certScore += lab.score; certMax += lab.max; });
+    const certPct = certMax > 0 ? Math.round((certScore / certMax) * 100) : 0;
     
-    (result.labs ?? []).forEach(lab => {
+    appendLog(`${selectedCert.toUpperCase()} Grading Complete! Score: ${certScore}/${certMax} (${certPct}%)`);
+    
+    certLabs.forEach(lab => {
       const status = lab.ok ? `${lab.score}/${lab.max}` : "ERROR";
-      appendLog(`- [${lab.cert.toUpperCase()}] ${lab.title}: ${status}`);
+      appendLog(`- ${lab.title}: ${status}`);
     });
 
     // Populate Report Pane
-    reportScoreNum.textContent = `${result.score}/${result.max}`;
-    reportScorePct.textContent = `(${result.percentage}%)`;
-    reportProgressFill.style.width = `${result.percentage}%`;
+    reportScoreNum.textContent = `${certScore}/${certMax}`;
+    reportScorePct.textContent = `(${certPct}%)`;
+    reportProgressFill.style.width = `${certPct}%`;
 
     let details = reportContainer.querySelector("#report-lab-list");
     if (!details) {
@@ -278,10 +347,10 @@ async function runOverallGrading() {
       details.className = "report-lab-list";
       reportContainer.appendChild(details);
     }
-    details.innerHTML = (result.labs ?? []).map((lab) => {
+    details.innerHTML = certLabs.map((lab) => {
       const status = lab.ok ? `${lab.score}/${lab.max}` : "ERROR";
       const cls = lab.ok && lab.score === lab.max ? "pass" : "fail";
-      return `<div class="report-lab-row ${cls}"><span>[${lab.cert.toUpperCase()}] ${lab.title}</span><strong>${status}</strong></div>`;
+      return `<div class="report-lab-row ${cls}"><span>${lab.title}</span><strong>${status}</strong></div>`;
     }).join("");
 
     reportContainer.style.display = "flex";
@@ -367,7 +436,12 @@ tabDesktop.addEventListener("click", () => {
 btnActivateTerminal.addEventListener("click", activateConsole);
 
 // ── Startup ────────────────────────────────────────────────────────
-refreshStatus();
-loadLabs();
-setInterval(refreshStatus, 15000);
-updateTimerDisplay();
+(async () => {
+  refreshStatus();
+  setInterval(refreshStatus, 15000);
+  updateTimerDisplay();
+  
+  // Fetch labs first to show counts on picker
+  await fetchAllLabs();
+  updatePickerCounts();
+})();

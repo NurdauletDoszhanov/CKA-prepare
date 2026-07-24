@@ -2,7 +2,7 @@ id: network-policy
 cert: cka
 domain: services-networking
 weight: 5
-context: cluster-1
+context: cluster-2
 title: "Restrict Traffic with a NetworkPolicy"
 prompt: |
   Namespace **secure-app** contains a Deployment **frontend** and a Service

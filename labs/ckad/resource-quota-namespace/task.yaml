@@ -1,0 +1,47 @@
+id: resource-quota-namespace
+cert: ckad
+domain: app-environment-config-security
+weight: 4
+context: cluster-3
+title: "Fit a Deployment Within a ResourceQuota"
+prompt: |
+  Namespace **team-quota** has a ResourceQuota named **team-quota** that
+  caps the namespace at:
+
+  ```
+  limits.cpu: "1"
+  limits.memory: 512Mi
+  ```
+
+  A Deployment named **api** in the same namespace requests **4** replicas,
+  each container with `resources.limits` of `cpu: 300m` and
+  `memory: 256Mi`. That totals `1200m` CPU and `1024Mi` memory across all
+  replicas — both over quota — so some Pods fail to be created
+  (`kubectl describe deployment api` / `kubectl get events` show
+  quota-exceeded errors) and the Deployment never reaches full readiness.
+
+  Adjust the Deployment **api** (reduce `replicas`, per-container
+  `resources.limits`, or both) so that **all** desired replicas can be
+  created and become **Ready** while staying within the namespace's
+  ResourceQuota.
+
+  Do not modify or delete the ResourceQuota **team-quota**.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. Inspect the quota and current usage:
+     kubectl describe resourcequota team-quota -n team-quota
+
+  2. Inspect the Deployment and recent events:
+     kubectl describe deployment api -n team-quota
+
+  3. Reduce replicas (or per-pod limits) to fit the quota, e.g. drop to 2
+     replicas at cpu:300m/memory:256Mi each (600m/512Mi total, within the
+     1 CPU / 512Mi cap):
+     kubectl scale deployment api -n team-quota --replicas=2
+
+     (Alternatively, lower the per-container limits.cpu / limits.memory
+     via kubectl edit deployment api -n team-quota so 4 replicas fit.)
+
+  4. Confirm all replicas become Ready:
+     kubectl rollout status deployment/api -n team-quota --timeout=120s

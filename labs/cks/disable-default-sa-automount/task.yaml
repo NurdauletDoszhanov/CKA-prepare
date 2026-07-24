@@ -1,0 +1,32 @@
+id: disable-default-sa-automount
+cert: cks
+domain: cluster-setup
+weight: 3
+context: cluster-3
+title: "Harden the Default ServiceAccount"
+prompt: |
+  Namespace **billing-svc** was created for a set of workloads that talk to
+  an external billing provider and never call the Kubernetes API. Several
+  pods in this namespace do not declare their own `serviceAccountName`, so
+  they silently fall back to the **default** ServiceAccount.
+
+  Inspect the **default** ServiceAccount in namespace **billing-svc**:
+  `automountServiceAccountToken` is currently unset (which defaults to
+  `true`), meaning every one of those pods gets an API token volume-mounted
+  even though none of them need to talk to the API server. This is an
+  unnecessary credential exposure — if any of those pods is ever compromised,
+  the attacker gets a live cluster-API token for free.
+
+  Patch the **default** ServiceAccount in **billing-svc** so
+  `automountServiceAccountToken` is explicitly set to `false`.
+
+  Do not delete or rename the ServiceAccount, and do not touch any other
+  namespace's `default` ServiceAccount.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. kubectl get sa default -n billing-svc -o yaml
+  2. kubectl patch serviceaccount default -n billing-svc \
+       -p '{"automountServiceAccountToken": false}'
+  3. Verify: kubectl get sa default -n billing-svc \
+       -o jsonpath='{.automountServiceAccountToken}'

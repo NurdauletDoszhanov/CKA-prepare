@@ -1,0 +1,36 @@
+id: investigate-suspicious-logs
+cert: cks
+domain: monitoring-logging-runtime-security
+weight: 4
+context: cluster-3
+title: "Investigate an Incident from Container Logs"
+prompt: |
+  Namespace **auth-service** contains a Pod named **login-gateway** whose
+  container has already run and printed a batch of startup/log lines to
+  stdout. Security monitoring flagged this pod as part of an incident
+  review — one of the log lines it printed matches the pattern
+  `SECURITY_ALERT: unauthorized access attempt from <IP>`.
+
+  Your task:
+
+  1. Read the container's logs (`kubectl logs login-gateway -n auth-service`)
+     and find the exact source IP address in that `SECURITY_ALERT` line.
+  2. Record your finding by labeling the Pod itself with the offending IP,
+     using this exact transformation: replace every `.` in the IP address
+     with `-` and set it as the value of label key
+     **incident.suspicious-ip** on the Pod (label values cannot contain
+     `.`). For example, if the IP were `10.0.0.5`, the label would be
+     `incident.suspicious-ip=10-0-0-5`.
+
+  Do not modify the Pod's container spec or delete the Pod — only add the
+  label.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. kubectl logs login-gateway -n auth-service
+     (look for a line like:
+      "SECURITY_ALERT: unauthorized access attempt from 203.0.113.77")
+  2. kubectl label pod login-gateway -n auth-service \
+       incident.suspicious-ip=203-0-113-77
+  3. Verify: kubectl get pod login-gateway -n auth-service \
+       -o jsonpath='{.metadata.labels.incident\.suspicious-ip}'

@@ -1,0 +1,35 @@
+id: ingress-rewrite-target
+cert: ckad
+domain: services-networking
+weight: 4
+context: cluster-2
+title: "Configure an Ingress Path Rewrite"
+prompt: |
+  Namespace **ingress-lab** contains a Deployment **web** and Service
+  **web-svc** (port 80). The backend application only serves content at
+  its root path `/` — it has no knowledge of any URL prefix.
+
+  An Ingress named **web-ingress** already routes external path `/app` to
+  **web-svc**, but it is missing the rewrite annotation, so any request to
+  `/app/*` is forwarded to the backend **unchanged** (e.g. `/app/index.html`
+  instead of `/index.html`), which the backend does not recognize.
+
+  Fix the Ingress **web-ingress** so that:
+
+  1. It carries the annotation
+     `nginx.ingress.kubernetes.io/rewrite-target: /`.
+  2. The path rule for `/app` (with `pathType: Prefix`) still routes to
+     Service **web-svc** on port **80**.
+
+  Note: this k3d cluster has no ingress controller installed (Traefik is
+  disabled and none was added), so grading validates the Ingress
+  **object's spec** (annotations, path, backend) rather than performing a
+  live HTTP request through a controller.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  kubectl annotate ingress web-ingress -n ingress-lab \
+    nginx.ingress.kubernetes.io/rewrite-target=/ --overwrite
+
+  # Confirm the path rule and annotation:
+  kubectl get ingress web-ingress -n ingress-lab -o yaml

@@ -1,0 +1,43 @@
+id: serviceaccount-token
+cert: ckad
+domain: app-environment-config-security
+weight: 3
+context: cluster-1
+title: "Bind a Custom ServiceAccount, Disable Token Automount"
+prompt: |
+  Namespace **sa-lab** contains a Pod named **app-runner-pod** that
+  currently runs under the **default** ServiceAccount with its API token
+  automatically mounted — an unnecessary privilege for this workload.
+
+  Fix this so that the Pod:
+
+  1. Uses a ServiceAccount named **app-runner** (create it — it does not
+     exist yet).
+  2. Sets `automountServiceAccountToken: false` at the Pod level.
+  3. Ends up with **no** ServiceAccount API token volume mounted into its
+     container.
+
+  Since `spec.serviceAccountName` is immutable on a running Pod, you will
+  need to delete and recreate the Pod after creating the ServiceAccount.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. Create the ServiceAccount:
+     kubectl create serviceaccount app-runner -n sa-lab
+
+  2. Export the current Pod spec:
+     kubectl get pod app-runner-pod -n sa-lab -o yaml > pod.yaml
+
+  3. Edit pod.yaml:
+     spec:
+       serviceAccountName: app-runner
+       automountServiceAccountToken: false
+       ...
+
+  4. Delete and recreate the Pod:
+     kubectl delete pod app-runner-pod -n sa-lab
+     kubectl apply -f pod.yaml
+
+  5. Confirm no kube-api-access-* volume is mounted:
+     kubectl get pod app-runner-pod -n sa-lab \
+       -o jsonpath='{.spec.containers[0].volumeMounts}'

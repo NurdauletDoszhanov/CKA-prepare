@@ -1,0 +1,44 @@
+id: secret-env-mount
+cert: ckad
+domain: app-environment-config-security
+weight: 3
+context: cluster-2
+title: "Consume a Secret as Environment Variables"
+prompt: |
+  Namespace **db-creds** contains a Secret named **db-secret** with two
+  keys: `DB_USER` and `DB_PASS`.
+
+  A Pod named **db-client** is supposed to consume both values as
+  environment variables `DB_USER` and `DB_PASS`, but it is stuck in
+  `CreateContainerConfigError` because one of its `secretKeyRef` entries
+  points at a key that does not exist in the Secret.
+
+  Fix the Pod's environment variable references so that:
+
+  1. `DB_USER` reads key `DB_USER` from Secret **db-secret**.
+  2. `DB_PASS` reads key `DB_PASS` from Secret **db-secret**.
+  3. The Pod reaches `Running` / `Ready` state.
+
+  Do not change the Secret itself — only fix the Pod. Since container env
+  references are immutable once the Pod is created, you will need to
+  delete and recreate the Pod.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. Check the error:
+     kubectl describe pod db-client -n db-creds
+     # Look for CreateContainerConfigError referencing a missing secret key
+
+  2. Inspect the Secret's actual keys:
+     kubectl get secret db-secret -n db-creds -o jsonpath='{.data}' | jq
+
+  3. Export the Pod spec and fix the bad secretKeyRef key name:
+     kubectl get pod db-client -n db-creds -o yaml > pod.yaml
+     # Change the DB_PASS env's secretKeyRef.key from "DB_PASSWORD" to "DB_PASS"
+
+  4. Delete and recreate:
+     kubectl delete pod db-client -n db-creds
+     kubectl apply -f pod.yaml
+
+  5. Confirm it becomes Ready:
+     kubectl get pod db-client -n db-creds

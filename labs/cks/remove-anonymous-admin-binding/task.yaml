@@ -1,0 +1,24 @@
+id: remove-anonymous-admin-binding
+cert: cks
+domain: cluster-hardening
+weight: 4
+context: cluster-2
+title: "Remove a Dangerous system:anonymous Binding"
+prompt: |
+  A security audit found a ClusterRoleBinding named
+  **anon-cluster-admin-binding** that grants the built-in **cluster-admin**
+  ClusterRole to **system:anonymous** — meaning any unauthenticated request
+  to the API server gets full cluster-admin rights. This is a critical
+  misconfiguration and must be removed immediately.
+
+  Delete the **anon-cluster-admin-binding** ClusterRoleBinding so that
+  `system:anonymous` no longer has any special privileges.
+
+  Do not touch any other ClusterRoleBinding, and do not modify the built-in
+  **cluster-admin** ClusterRole itself.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. kubectl get clusterrolebinding anon-cluster-admin-binding -o yaml
+  2. kubectl delete clusterrolebinding anon-cluster-admin-binding
+  3. Verify: kubectl auth can-i '*' '*' --as=system:anonymous

@@ -1,0 +1,34 @@
+id: imagepullpolicy-always
+cert: cks
+domain: supply-chain-security
+weight: 3
+context: cluster-2
+title: "Force Always-Pull for a Mutable Tag"
+prompt: |
+  Namespace **content-api** contains a Deployment named **feed-service**
+  whose container uses the floating tag `nginx:stable` but has
+  `imagePullPolicy` unset (which defaults to `IfNotPresent` for any tag
+  other than `:latest`). Because the tag is mutable, the registry's
+  `stable` pointer can move to new image content at any time — but with
+  `IfNotPresent`, the node will keep running whatever it already cached
+  locally instead of re-checking the registry, so a rescheduled or restarted
+  pod could silently run a stale or tampered cached image instead of the
+  current, re-verified one.
+
+  Update the **feed-service** Deployment so its container sets
+  `imagePullPolicy: Always`, forcing the kubelet to re-verify against the
+  registry on every pod start.
+
+  After the change, the Deployment's pods must be **Running**. Do not
+  change the image tag itself.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. kubectl get deployment feed-service -n content-api \
+       -o jsonpath='{.spec.template.spec.containers[0].imagePullPolicy}'
+  2. kubectl patch deployment feed-service -n content-api --type=json -p='[
+       {"op":"add","path":"/spec/template/spec/containers/0/imagePullPolicy","value":"Always"}
+     ]'
+  3. kubectl rollout status deployment/feed-service -n content-api
+  4. Verify: kubectl get deployment feed-service -n content-api \
+       -o jsonpath='{.spec.template.spec.containers[0].imagePullPolicy}'

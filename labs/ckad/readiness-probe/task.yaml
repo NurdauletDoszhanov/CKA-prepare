@@ -1,8 +1,8 @@
 id: readiness-probe
 cert: ckad
-domain: application-health
+domain: app-observability-maintenance
 weight: 3
-context: cluster-1
+context: cluster-2
 title: "Fix Pod Readiness Probe"
 prompt: |
   A Pod named **health-app** in namespace **prod-api** is running but is not marked as `Ready` because its readiness probe is misconfigured.

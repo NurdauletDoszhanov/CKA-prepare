@@ -1,0 +1,45 @@
+id: ingress-path-routing
+cert: cka
+domain: services-networking
+weight: 4
+context: cluster-1
+title: "Expose Two Services via Path-Based Ingress"
+prompt: |
+  In namespace **ingress-demo** there are two independent applications
+  running: **blue-app** (Service **blue-svc**) and **green-app** (Service
+  **green-svc**), each serving distinct content on port 80.
+
+  An Ingress named **site-ingress** already exists in **ingress-demo** with
+  two path rules, `/blue` and `/green`, but both currently route to
+  **blue-svc**. Fix the Ingress so that:
+
+  - `/blue` routes to **blue-svc** (port 80)
+  - `/green` routes to **green-svc** (port 80)
+
+  Note: this environment does not run an Ingress controller, so this task
+  is graded by inspecting the Ingress **object's spec** (its rules, paths,
+  and backends) rather than by making a live HTTP request through a
+  controller.
+
+  Do not change the Services or Deployments.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. Inspect the current Ingress spec:
+     kubectl get ingress site-ingress -n ingress-demo -o yaml
+
+  2. You'll see both paths point to blue-svc. Edit the Ingress:
+     kubectl edit ingress site-ingress -n ingress-demo
+
+  3. Under spec.rules[0].http.paths, fix the /green path's backend:
+     - path: /green
+       pathType: Prefix
+       backend:
+         service:
+           name: green-svc
+           port:
+             number: 80
+
+  4. Save and confirm both rules point to the correct backend:
+     kubectl get ingress site-ingress -n ingress-demo -o jsonpath='{.spec.rules[0].http.paths[*].backend.service.name}'
+     # Expect: blue-svc green-svc

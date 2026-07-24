@@ -1,0 +1,51 @@
+id: stateful-app-basics
+cert: ckad
+domain: app-design-build
+weight: 4
+context: cluster-3
+title: "Deploy a StatefulSet with Stable Identity"
+prompt: |
+  Namespace **web-tier** already contains a headless Service named **web**
+  (`clusterIP: None`) that selects Pods labeled `app: web` and exposes
+  port **80**.
+
+  A StatefulSet named **web** exists in the same namespace but is
+  misconfigured:
+
+  1. Its `spec.replicas` is set to **0**, so no Pods are running.
+  2. Its `spec.serviceName` points at the wrong Service name.
+
+  Fix the StatefulSet so that:
+
+  1. `spec.serviceName` matches the headless Service **web**.
+  2. `spec.replicas` is **3**.
+  3. The resulting Pods come up **Running** with the predictable ordinal
+     names `web-0`, `web-1`, `web-2`.
+
+  Do not rename or recreate the headless Service.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. Inspect the current StatefulSet:
+     kubectl get statefulset web -n web-tier -o yaml
+
+  2. You will see spec.replicas: 0 and spec.serviceName pointing at a
+     non-existent Service name instead of "web".
+
+  3. Patch both fields:
+     kubectl patch statefulset web -n web-tier --type='json' -p='[
+       {"op":"replace","path":"/spec/replicas","value":3}
+     ]'
+
+     kubectl patch statefulset web -n web-tier --type='json' -p='[
+       {"op":"replace","path":"/spec/serviceName","value":"web"}
+     ]'
+
+     (Alternatively use: kubectl edit statefulset web -n web-tier)
+
+  4. Wait for the Pods to come up:
+     kubectl rollout status statefulset/web -n web-tier --timeout=120s
+
+  5. Confirm stable identities:
+     kubectl get pods -n web-tier -l app=web
+     # Expect web-0, web-1, web-2 all Running

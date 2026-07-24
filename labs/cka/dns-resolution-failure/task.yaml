@@ -1,0 +1,44 @@
+id: dns-resolution-failure
+cert: cka
+domain: troubleshooting
+weight: 4
+context: cluster-3
+title: "Fix Cluster DNS Resolution Failure"
+prompt: |
+  In namespace **dns-check** there is a Service **echo-svc** backed by a
+  healthy Deployment, and a client Deployment named **dns-client** whose
+  Pods are supposed to be able to resolve and reach `echo-svc` by its
+  in-cluster DNS name.
+
+  Right now, **dns-client**'s Pods cannot resolve any in-cluster DNS names
+  at all — someone changed the Pod template's `dnsPolicy` to `None` without
+  supplying a `dnsConfig`, which disables cluster DNS resolution entirely
+  for those Pods.
+
+  Fix the **dns-client** Deployment's Pod spec so that its Pods can resolve
+  in-cluster Service names again (e.g. `echo-svc.dns-check.svc.cluster.local`)
+  using the cluster's normal DNS.
+
+  Do not modify **echo-svc** or the CoreDNS configuration in `kube-system`.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. Check the client Pods and confirm DNS is broken:
+     kubectl get pods -n dns-check
+     kubectl exec -n dns-check deploy/dns-client -- nslookup echo-svc
+     # This will fail/time out because dnsPolicy is None
+
+  2. Inspect the Pod spec to find the misconfiguration:
+     kubectl get deployment dns-client -n dns-check -o yaml | grep -A2 dnsPolicy
+
+  3. Edit the Deployment and fix the dnsPolicy:
+     kubectl edit deployment dns-client -n dns-check
+     # Under spec.template.spec, change:
+     #   dnsPolicy: None
+     # To:
+     #   dnsPolicy: ClusterFirst
+     # (and remove any dnsConfig block if present)
+
+  4. Wait for the rollout and confirm resolution works:
+     kubectl rollout status deployment/dns-client -n dns-check
+     kubectl exec -n dns-check deploy/dns-client -- nslookup echo-svc

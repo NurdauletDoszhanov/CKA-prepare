@@ -1,0 +1,30 @@
+id: restrict-image-registry
+cert: cks
+domain: supply-chain-security
+weight: 3
+context: cluster-1
+title: "Enforce an Approved Image Registry"
+prompt: |
+  Company policy requires all images to come from the official `library/`
+  namespace on Docker Hub (i.e. plain `nginx:<tag>`, not a random user's
+  fork). Namespace **media-cdn** contains a Deployment named
+  **asset-server** whose container was mistakenly pointed at
+  `docker.io/randomuser/nginx:1.27-alpine` — an unapproved, unverified
+  third-party image published by an unrelated account, not the official
+  nginx image.
+
+  Update the **asset-server** Deployment's container image to the approved
+  official image **nginx:1.27-alpine**.
+
+  After the change, the Deployment's pods must be **Running**. Do not
+  change any other field of the Deployment.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. kubectl get deployment asset-server -n media-cdn \
+       -o jsonpath='{.spec.template.spec.containers[0].image}'
+  2. kubectl set image deployment/asset-server -n media-cdn \
+       nginx=nginx:1.27-alpine
+  3. kubectl rollout status deployment/asset-server -n media-cdn
+  4. Verify: kubectl get deployment asset-server -n media-cdn \
+       -o jsonpath='{.spec.template.spec.containers[0].image}'

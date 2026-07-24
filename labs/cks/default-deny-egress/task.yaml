@@ -1,0 +1,58 @@
+id: default-deny-egress
+cert: cks
+domain: minimize-microservice-vulnerabilities
+weight: 4
+context: cluster-2
+title: "Restrict Pod Egress with NetworkPolicy"
+prompt: |
+  Namespace **reporting** contains a Deployment named **report-generator**
+  (label `app: report-generator`) and a separate Service named
+  **metrics-store** (label `app: metrics-store`, port **9090**) that the
+  generator is allowed to send metrics to. Today, **report-generator** has
+  completely unrestricted egress — it could open a connection to any
+  address inside or outside the cluster, which is an unnecessary data
+  exfiltration risk for a workload that only needs to resolve DNS and talk
+  to `metrics-store`.
+
+  Create a NetworkPolicy named **report-generator-egress** in **reporting**
+  that:
+
+  - Applies to pods matching `app: report-generator`
+  - Sets `policyTypes: ["Egress"]`
+  - Allows egress **UDP and TCP port 53** to anywhere (DNS resolution)
+  - Allows egress **TCP port 9090** to pods matching `app: metrics-store`
+  - Denies all other egress by omission (a NetworkPolicy that selects a pod
+    for a given policy type only allows what is explicitly listed)
+
+  Do not modify the **report-generator** Deployment or the
+  **metrics-store** Service.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  Apply a NetworkPolicy like:
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      name: report-generator-egress
+      namespace: reporting
+    spec:
+      podSelector:
+        matchLabels:
+          app: report-generator
+      policyTypes:
+        - Egress
+      egress:
+        - ports:
+            - protocol: UDP
+              port: 53
+            - protocol: TCP
+              port: 53
+        - to:
+            - podSelector:
+                matchLabels:
+                  app: metrics-store
+          ports:
+            - protocol: TCP
+              port: 9090
+  kubectl apply -f report-generator-egress.yaml
+  Verify: kubectl get networkpolicy report-generator-egress -n reporting -o yaml

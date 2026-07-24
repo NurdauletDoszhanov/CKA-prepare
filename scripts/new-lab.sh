@@ -3,9 +3,10 @@ set -eu
 
 cert="${1:-cka}"
 id="${2:-}"
+context="${3:-cluster-1}"
 
 if [ -z "$id" ]; then
-  echo "Usage: make new-lab CERT=cka ID=my-lab" >&2
+  echo "Usage: make new-lab CERT=cka ID=my-lab [CONTEXT=cluster-1]" >&2
   exit 2
 fi
 
@@ -23,7 +24,7 @@ id: ${id}
 cert: ${cert}
 domain: TBD
 weight: 1
-context: cluster-1
+context: ${context}
 title: "TBD"
 prompt: |
   Describe the task.

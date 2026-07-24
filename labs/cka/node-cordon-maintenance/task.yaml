@@ -1,0 +1,30 @@
+id: node-cordon-maintenance
+cert: cka
+domain: cluster-architecture
+weight: 3
+context: cluster-3
+title: "Cordon a Node Ahead of Maintenance"
+prompt: |
+  A Deployment named **steady-app** in the namespace **cordon-lab** is
+  running normally on the node **k3d-exam-server-0**.
+
+  The platform team is about to perform maintenance on this node. Mark the
+  node **k3d-exam-server-0** as unschedulable so that no new Pods are
+  placed on it, **without** deleting or evicting the Pods that are already
+  running there — **steady-app**'s existing Pods must keep running
+  throughout.
+
+  Do not drain or delete any Pods, and do not remove the node.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. Confirm steady-app's pods are Running on the node:
+     kubectl get pods -n cordon-lab -o wide
+
+  2. Cordon the node (marks it unschedulable, but does not touch running pods):
+     kubectl cordon k3d-exam-server-0
+
+  3. Confirm the node is now unschedulable and the pods are untouched:
+     kubectl get node k3d-exam-server-0
+     kubectl get pods -n cordon-lab -o wide
+     # Pods should still show Running with no new restarts

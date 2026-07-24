@@ -1,6 +1,6 @@
 id: rbac-sa
 cert: cka
-domain: security
+domain: cluster-architecture
 weight: 5
 context: cluster-1
 title: "Grant Limited RBAC Access"

@@ -6,6 +6,11 @@ alias kgp='kubectl get pods'
 alias kgn='kubectl get nodes'
 alias kctx='kubectl config current-context'
 
+if command -v kubectl >/dev/null 2>&1; then
+  source <(kubectl completion bash)
+  complete -F __start_kubectl k
+fi
+
 dry-run() {
   kubectl "$@" --dry-run=client -o yaml
 }

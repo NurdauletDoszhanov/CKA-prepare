@@ -1,0 +1,45 @@
+id: liveness-probe-fix
+cert: ckad
+domain: app-observability-maintenance
+weight: 3
+context: cluster-1
+title: "Fix a Liveness Probe Causing Restart Loops"
+prompt: |
+  A Pod named **web-app** in namespace **health-check** runs a perfectly
+  healthy nginx web server on port **80**, but the kubelet keeps killing and
+  restarting the container. `kubectl describe pod web-app -n health-check`
+  shows repeated liveness probe failures.
+
+  1. The container actually listens on port **80** and serves `/`.
+  2. The Pod's `livenessProbe` is currently targeting the wrong path and/or
+     port, so it always fails even though the app is healthy.
+
+  Fix the `livenessProbe` so that it performs an HTTP GET to path `/` on
+  port **80**, with `initialDelaySeconds: 5` and `periodSeconds: 10`, so the
+  container stops restarting.
+
+  Since container specs are immutable once a Pod is running, you will need
+  to delete and recreate the Pod (or otherwise reapply a corrected spec).
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. Inspect the Pod and its recent restarts:
+     kubectl describe pod web-app -n health-check
+
+  2. Export the current spec and note the bad probe (wrong path/port):
+     kubectl get pod web-app -n health-check -o yaml > pod.yaml
+
+  3. Edit pod.yaml and correct the livenessProbe:
+     livenessProbe:
+       httpGet:
+         path: /
+         port: 80
+       initialDelaySeconds: 5
+       periodSeconds: 10
+
+  4. Delete and recreate the Pod:
+     kubectl delete pod web-app -n health-check
+     kubectl apply -f pod.yaml
+
+  5. Confirm it stays Running and Ready without restarting:
+     kubectl get pod web-app -n health-check -w

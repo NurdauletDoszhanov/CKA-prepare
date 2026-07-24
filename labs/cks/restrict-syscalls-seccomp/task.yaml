@@ -1,0 +1,43 @@
+id: restrict-syscalls-seccomp
+cert: cks
+domain: system-hardening
+weight: 3
+context: cluster-3
+title: "Apply a Seccomp Profile"
+prompt: |
+  Namespace **edge-proxy** contains a Pod named **proxy-worker** that
+  currently runs with no seccomp profile configured, meaning the container
+  runtime falls back to **Unconfined** — the container's process can call
+  any syscall the kernel supports, which is a hardening gap for a public
+  facing proxy.
+
+  Update the Pod so it runs with the **RuntimeDefault** seccomp profile
+  (`securityContext.seccompProfile.type: RuntimeDefault`), applied at the pod
+  level. Because a Pod's `securityContext` is immutable after creation, you
+  will need to delete and recreate the Pod with the corrected spec (keep the
+  same name, namespace, image, and command).
+
+  The Pod must end up **Running** with the RuntimeDefault seccomp profile
+  applied.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. kubectl get pod proxy-worker -n edge-proxy -o yaml
+  2. kubectl delete pod proxy-worker -n edge-proxy
+  3. Recreate the Pod with securityContext.seccompProfile.type: RuntimeDefault
+     added at spec.securityContext (pod-level), e.g.:
+       apiVersion: v1
+       kind: Pod
+       metadata:
+         name: proxy-worker
+         namespace: edge-proxy
+       spec:
+         securityContext:
+           seccompProfile:
+             type: RuntimeDefault
+         containers:
+           - name: proxy
+             image: nginx:1.27-alpine
+     kubectl apply -f proxy-worker.yaml
+  4. Verify: kubectl get pod proxy-worker -n edge-proxy \
+       -o jsonpath='{.spec.securityContext.seccompProfile.type}'

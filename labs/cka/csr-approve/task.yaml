@@ -1,0 +1,30 @@
+id: csr-approve
+cert: cka
+domain: cluster-architecture
+weight: 3
+context: cluster-1
+title: "Approve a Certificate Signing Request"
+prompt: |
+  A new team member, **jdoe**, has submitted a client certificate request to
+  join the cluster. A **CertificateSigningRequest** named **jdoe-csr** exists
+  with `signerName: kubernetes.io/kube-apiserver-client` and is currently
+  sitting in `Pending` state, waiting for an administrator to review it.
+
+  Inspect the CSR **jdoe-csr** and, assuming it looks legitimate, approve it
+  so that the certificate can be issued.
+
+  Do not deny the request and do not delete it.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. List pending CSRs:
+     kubectl get csr
+
+  2. Inspect the CSR details (requestor, signer, usages):
+     kubectl describe csr jdoe-csr
+
+  3. Approve it:
+     kubectl certificate approve jdoe-csr
+
+  4. Confirm the Approved condition is set:
+     kubectl get csr jdoe-csr -o jsonpath='{.status.conditions[*].type}'

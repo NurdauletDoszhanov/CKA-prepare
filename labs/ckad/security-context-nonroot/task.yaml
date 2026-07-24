@@ -1,0 +1,40 @@
+id: security-context-nonroot
+cert: ckad
+domain: app-environment-config-security
+weight: 4
+context: cluster-3
+title: "Run a Container as Non-Root"
+prompt: |
+  Namespace **hardened-app** contains a Pod named **secure-app** that fails
+  a security hardening review. Company policy requires that this
+  container:
+
+  1. Runs as UID **1000** (`runAsUser: 1000`).
+  2. Explicitly declares `runAsNonRoot: true`.
+  3. Sets `allowPrivilegeEscalation: false`.
+
+  The Pod's current `securityContext` is missing or misconfigured, so it
+  runs as root with privilege escalation allowed. Fix the Pod's
+  `securityContext` to satisfy all three requirements while keeping the
+  container **Running**.
+
+  Since Pod specs are mostly immutable, you will need to delete and
+  recreate the Pod.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. Inspect the current spec:
+     kubectl get pod secure-app -n hardened-app -o yaml > pod.yaml
+
+  2. Edit pod.yaml and set the container's securityContext:
+     securityContext:
+       runAsUser: 1000
+       runAsNonRoot: true
+       allowPrivilegeEscalation: false
+
+  3. Delete and recreate the Pod:
+     kubectl delete pod secure-app -n hardened-app
+     kubectl apply -f pod.yaml
+
+  4. Confirm it is Running:
+     kubectl get pod secure-app -n hardened-app

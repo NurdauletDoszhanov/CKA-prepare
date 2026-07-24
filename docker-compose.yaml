@@ -10,6 +10,8 @@ services:
     expose:
       - "2375"
       - "6550"
+      - "6551"
+      - "6552"
     volumes:
       - dind-data:/var/lib/docker
     healthcheck:
@@ -28,7 +30,6 @@ services:
       DOCKER_HOST: tcp://cluster:2375
       K3D_API_HOST: cluster
       K3D_API_PORT: "6550"
-      K3D_CLUSTER_NAME: exam
       K3S_IMAGE: rancher/k3s:v1.35.5-k3s1
       KUBECONFIG: /shared/config
       PORT: "8081"

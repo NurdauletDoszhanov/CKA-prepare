@@ -1,0 +1,32 @@
+id: pin-image-digest
+cert: cks
+domain: supply-chain-security
+weight: 3
+context: cluster-2
+title: "Pin an Image to an Immutable Tag/Digest"
+prompt: |
+  Namespace **storefront** contains a Deployment named **catalog-service**
+  whose container currently uses the image `nginx:latest`. A floating tag
+  like `:latest` is a supply-chain risk: the image content behind that tag
+  can change at any time without changing the Deployment spec, so what runs
+  in production today may silently differ from what ran yesterday, and
+  rollbacks become unreliable.
+
+  Update the **catalog-service** Deployment's container image to the exact,
+  immutable version tag **nginx:1.27.4-alpine**.
+
+  The image string must not contain `latest` or any other floating tag.
+  After the change, the Deployment's pods must be **Running**.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. kubectl get deployment catalog-service -n storefront \
+       -o jsonpath='{.spec.template.spec.containers[0].image}'
+  2. kubectl set image deployment/catalog-service -n storefront \
+       nginx=nginx:1.27.4-alpine
+  3. kubectl rollout status deployment/catalog-service -n storefront
+  4. (Ideal hardening beyond this lab: pin to a content digest, e.g.
+     nginx@sha256:<digest>, so the reference can never change at all —
+     tags remain mutable pointers even when specific.)
+  5. Verify: kubectl get deployment catalog-service -n storefront \
+       -o jsonpath='{.spec.template.spec.containers[0].image}'

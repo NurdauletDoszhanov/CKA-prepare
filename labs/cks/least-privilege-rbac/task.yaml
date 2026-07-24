@@ -1,0 +1,39 @@
+id: least-privilege-rbac
+cert: cks
+domain: cluster-hardening
+weight: 5
+context: cluster-1
+title: "Restrict a ServiceAccount to Least-Privilege RBAC"
+prompt: |
+  Namespace **ci-pipeline** contains a ServiceAccount named **ci-runner**
+  used by a continuous-integration job. That job only ever needs to read
+  Pods and Deployments in its own namespace.
+
+  Someone bound this ServiceAccount to the built-in **cluster-admin**
+  ClusterRole via a ClusterRoleBinding named **ci-runner-admin-binding** —
+  giving a CI job full, cluster-wide administrative access. This is a severe
+  over-privilege.
+
+  Fix this:
+
+  1. Delete the ClusterRoleBinding **ci-runner-admin-binding**.
+  2. Create a Role named **ci-runner-role** in **ci-pipeline** that allows
+     only **get**, **list**, and **watch** on **pods** and **deployments**.
+  3. Create a RoleBinding named **ci-runner-binding** in **ci-pipeline**
+     that binds **ci-runner-role** to the **ci-runner** ServiceAccount.
+
+  Do not delete the **ci-runner** ServiceAccount itself, and do not touch the
+  built-in **cluster-admin** ClusterRole.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. kubectl delete clusterrolebinding ci-runner-admin-binding
+  2. kubectl create role ci-runner-role -n ci-pipeline \
+       --verb=get,list,watch --resource=pods,deployments
+  3. kubectl create rolebinding ci-runner-binding -n ci-pipeline \
+       --role=ci-runner-role --serviceaccount=ci-pipeline:ci-runner
+  4. Verify:
+     kubectl auth can-i '*' '*' --all-namespaces \
+       --as=system:serviceaccount:ci-pipeline:ci-runner
+     kubectl auth can-i list pods -n ci-pipeline \
+       --as=system:serviceaccount:ci-pipeline:ci-runner

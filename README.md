@@ -49,14 +49,21 @@ nginx (:30080)
   `-- /healthz       -> app health
 
 facilitator (:8081 internal)
-  |-- creates/resets K3D cluster through DinD
+  |-- creates/resets 3 K3D clusters (cluster-1/2/3) through DinD
+  |-- merges their kubeconfigs into one file with 3 contexts
   |-- discovers labs under labs/<cert>/<id>/
-  |-- runs setup.sh / verify.sh with shared kubeconfig
+  |-- runs setup.sh / verify.sh against each lab's target context
   `-- aggregates overall grading
 
 cluster
-  `-- Docker-in-Docker daemon used only for disposable K3D resources
+  `-- Docker-in-Docker daemon hosting the 3 disposable K3D clusters
 ```
+
+Like the real CKA/CKAD/CKS exam, tasks are spread across multiple clusters
+(`cluster-1`, `cluster-2`, `cluster-3`). Each lab's `task.yaml` declares which
+one it targets via `context:`, shown as a badge in the UI — candidates must
+`kubectl config use-context <name>` in the terminal to reach the right
+cluster before working on a task.
 
 ## Quickstart
 
@@ -64,7 +71,7 @@ Prerequisites:
 
 - Docker with the Compose plugin
 - Free host port `30080`
-- Enough RAM/CPU for DinD + a small K3s cluster (≈ 4 GB free recommended)
+- Enough RAM/CPU for DinD + 3 small K3s clusters (≈ 8-10 GB free recommended)
 
 Start:
 
@@ -87,10 +94,12 @@ http://localhost:30080/terminal/
 Inside the terminal:
 
 ```sh
+kubectl config get-contexts
+kubectl config use-context cluster-2
 kubectl get nodes
 ```
 
-Reset the disposable cluster:
+Reset all 3 disposable clusters:
 
 ```sh
 make reset

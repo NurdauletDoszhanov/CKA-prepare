@@ -1,0 +1,32 @@
+id: deployment-image-pull-error
+cert: cka
+domain: troubleshooting
+weight: 3
+context: cluster-2
+title: "Fix an App Stuck in ImagePullBackOff"
+prompt: |
+  A Deployment named **webshop** in the namespace **image-fix** is stuck in
+  `ImagePullBackOff` because it references a container image tag that does
+  not exist: `nginx:1.99-does-not-exist`.
+
+  Fix the Deployment so it uses a valid, pullable `nginx` image tag (for
+  example `nginx:1.27-alpine`) and becomes `Available`.
+
+  Do not change the container name, replica count, or any other field.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. Check the Deployment's rollout status and pods:
+     kubectl get pods -n image-fix
+     kubectl describe pod <pod-name> -n image-fix
+     # Events will show: Failed to pull image "nginx:1.99-does-not-exist"
+
+  2. Fix the image tag:
+     kubectl set image deployment/webshop nginx=nginx:1.27-alpine -n image-fix
+
+     # or equivalently:
+     kubectl edit deployment webshop -n image-fix
+     # change spec.template.spec.containers[0].image to nginx:1.27-alpine
+
+  3. Confirm the rollout completes and the Deployment is Available:
+     kubectl rollout status deployment/webshop -n image-fix

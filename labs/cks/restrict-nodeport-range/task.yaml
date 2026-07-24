@@ -1,0 +1,36 @@
+id: restrict-nodeport-range
+cert: cks
+domain: cluster-setup
+weight: 3
+context: cluster-2
+title: "Eliminate Risky NodePort Exposure"
+prompt: |
+  Namespace **payments-internal** contains a Deployment named **ledger-api** and
+  two Services in front of it:
+
+  - **ledger-api-front** (type **ClusterIP**) — the intended in-cluster entry
+    point that other workloads use.
+  - **ledger-api-svc** — currently type **NodePort**, which exposes the same
+    backend pods directly on every node's network interface. Nothing outside
+    the cluster is supposed to reach this internal ledger API, so the
+    NodePort is an unnecessary attack surface.
+
+  Change **ledger-api-svc** so it is no longer exposed as a NodePort (and not
+  as a LoadBalancer either) — it should be a **ClusterIP** Service.
+
+  Do not delete the Service, change its selector, or touch
+  **ledger-api-front**. The backing pods must remain reachable in-cluster
+  through **ledger-api-svc** after the change.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. kubectl get svc ledger-api-svc -n payments-internal -o yaml
+  2. kubectl patch svc ledger-api-svc -n payments-internal \
+       -p '{"spec":{"type":"ClusterIP"},"spec":{"ports":[{"port":8080,"targetPort":8080,"protocol":"TCP"}]}}' \
+     (or edit the Service directly and remove nodePort fields / set type: ClusterIP)
+  3. kubectl edit svc ledger-api-svc -n payments-internal
+     - set spec.type to ClusterIP
+     - remove any spec.ports[].nodePort entries (Kubernetes clears them automatically
+       on type change, but drop them explicitly if editing raw YAML)
+  4. Verify: kubectl get svc ledger-api-svc -n payments-internal
+     kubectl get endpoints ledger-api-svc -n payments-internal

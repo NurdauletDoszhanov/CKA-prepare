@@ -1,0 +1,36 @@
+id: rolling-update-rollback
+cert: ckad
+domain: app-deployment
+weight: 3
+context: cluster-1
+title: "Roll Out and Roll Back a Deployment"
+prompt: |
+  The Deployment **web-app** in namespace **release-mgmt** was running fine
+  on image `nginx:1.25-alpine`. A teammate just rolled out an update to a
+  bad image tag (`nginx:1.25-alpine-broken`, which does not exist), and now
+  the Pods are stuck in `ImagePullBackOff` / `ErrImagePull`.
+
+  Roll the Deployment **web-app** back to the previous working revision so
+  that all Pods return to a healthy `Running` and `Available` state on the
+  known-good image `nginx:1.25-alpine`.
+
+  Do not scale the Deployment or change its replica count.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. Check the rollout history:
+     kubectl rollout history deployment/web-app -n release-mgmt
+
+  2. Confirm the current (broken) state:
+     kubectl get pods -n release-mgmt
+     # Pods show ImagePullBackOff / ErrImagePull
+
+  3. Roll back to the previous revision:
+     kubectl rollout undo deployment/web-app -n release-mgmt
+
+  4. Wait for the rollout to finish:
+     kubectl rollout status deployment/web-app -n release-mgmt --timeout=120s
+
+  5. Confirm the image is back to nginx:1.25-alpine:
+     kubectl get deployment web-app -n release-mgmt \
+       -o jsonpath='{.spec.template.spec.containers[0].image}'

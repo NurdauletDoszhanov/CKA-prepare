@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Kubernetes Exam Simulator — Workspace</title>
+    <meta name="description" content="Self-hosted practice environment for CKA, CKAD, and CKS certification exams with disposable K3D clusters">
     <!-- Google Fonts Outfit & Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -11,7 +12,54 @@
     <link rel="stylesheet" href="/styles.css">
   </head>
   <body>
-    <div class="app-container">
+
+    <!-- ═══ EXAM SELECTION OVERLAY ═══════════════════════════════════ -->
+    <div id="exam-picker" class="exam-picker-overlay">
+      <div class="exam-picker-content">
+        <div class="exam-picker-header">
+          <div class="exam-picker-logo">K</div>
+          <h1>Kubernetes Exam Simulator</h1>
+          <p>Choose your certification track to begin</p>
+        </div>
+        <div class="exam-picker-cards">
+
+          <button class="exam-card" data-cert="cka">
+            <div class="exam-card-icon cka-icon">CKA</div>
+            <h2>Certified Kubernetes Administrator</h2>
+            <p>Cluster administration, troubleshooting, networking, storage, and security fundamentals.</p>
+            <div class="exam-card-meta">
+              <span class="exam-card-duration">120 min</span>
+              <span class="exam-card-tasks" id="cka-task-count">— tasks</span>
+            </div>
+          </button>
+
+          <button class="exam-card" data-cert="ckad">
+            <div class="exam-card-icon ckad-icon">CKAD</div>
+            <h2>Certified Kubernetes Application Developer</h2>
+            <p>Application design, deployment, observability, environment configuration, and services.</p>
+            <div class="exam-card-meta">
+              <span class="exam-card-duration">120 min</span>
+              <span class="exam-card-tasks" id="ckad-task-count">— tasks</span>
+            </div>
+          </button>
+
+          <button class="exam-card" data-cert="cks">
+            <div class="exam-card-icon cks-icon">CKS</div>
+            <h2>Certified Kubernetes Security Specialist</h2>
+            <p>Cluster hardening, system hardening, supply chain security, and runtime monitoring.</p>
+            <div class="exam-card-meta">
+              <span class="exam-card-duration">120 min</span>
+              <span class="exam-card-tasks" id="cks-task-count">— tasks</span>
+            </div>
+          </button>
+
+        </div>
+        <p class="exam-picker-hint">Tasks are filtered by your chosen certification. You can switch anytime from the sidebar.</p>
+      </div>
+    </div>
+
+    <!-- ═══ MAIN APP ════════════════════════════════════════════════ -->
+    <div class="app-container" id="app-container" style="display:none;">
       
       <!-- Left Sidebar (Controls) -->
       <aside class="sidebar">
@@ -22,6 +70,12 @@
               <h1>KubeExam Simulator</h1>
               <p id="status-phase">Phase 7 Ready</p>
             </div>
+          </div>
+          <!-- Cert Switch Pill -->
+          <div class="cert-switcher">
+            <button class="cert-pill" data-cert="cka">CKA</button>
+            <button class="cert-pill" data-cert="ckad">CKAD</button>
+            <button class="cert-pill" data-cert="cks">CKS</button>
           </div>
         </header>
 
@@ -61,6 +115,7 @@
               <span id="lab-badge-cert" class="badge cert">CKA</span>
               <span id="lab-badge-weight" class="badge weight">W: 1</span>
               <span id="lab-badge-domain" class="badge domain">Networking</span>
+              <span id="lab-badge-context" class="badge context">Context: cluster-1</span>
             </div>
             <h2 id="lab-title" class="lab-title">Task Title</h2>
             <div id="lab-prompt" class="lab-prompt">Task prompt and instructions will load here...</div>
@@ -94,7 +149,7 @@
         </div>
 
         <div class="sidebar-footer">
-          <button id="btn-run-grading" class="btn btn-success" style="width: 100%;" type="button">End Exam & Run Grading</button>
+          <button id="btn-run-grading" class="btn btn-success" style="width: 100%;" type="button">End Exam &amp; Run Grading</button>
           <button id="btn-reset-cluster" class="btn btn-secondary" style="width: 100%;" type="button">Factory Reset Cluster</button>
         </div>
       </aside>

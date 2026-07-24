@@ -1,0 +1,59 @@
+id: enforce-readonly-and-nonroot-runtime
+cert: cks
+domain: monitoring-logging-runtime-security
+weight: 5
+context: cluster-1
+title: "Runtime-Harden a Legacy Deployment"
+prompt: |
+  Namespace **legacy-app** contains a Deployment named **legacy-web** that
+  predates the team's current security baseline. It currently runs as root,
+  with a writable root filesystem, no dropped Linux capabilities, and no
+  CPU/memory requests or limits — a bundle of runtime-security gaps that
+  must be closed before this workload can go back into production.
+
+  Update the **legacy-web** Deployment's container (**nginx**) so that it
+  meets ALL of the following:
+
+  1. `securityContext.runAsNonRoot: true` with a non-zero
+     `securityContext.runAsUser` (e.g. `101`)
+  2. `securityContext.readOnlyRootFilesystem: true` — add **emptyDir**
+     volumes and mount them wherever nginx needs to write:
+     `/var/cache/nginx`, `/var/run`, and `/tmp`
+  3. `securityContext.capabilities.drop: ["ALL"]` — but nginx still needs to
+     bind the privileged port 80 as a non-root user, so add back **only**
+     that one capability: `securityContext.capabilities.add: ["NET_BIND_SERVICE"]`
+  4. CPU and memory `requests` **and** `limits` set on the container (any
+     reasonable values, e.g. `requests: {cpu: 100m, memory: 64Mi}`,
+     `limits: {cpu: 250m, memory: 128Mi}`)
+
+  After the change, the Deployment's pods must be **Running** and
+  **Ready** — this proves the emptyDir mounts were wired up correctly so
+  nginx can actually start with a read-only root filesystem.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  Edit the Deployment legacy-web in legacy-app so the nginx container has:
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 101
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop: ["ALL"]
+        add: ["NET_BIND_SERVICE"]
+    resources:
+      requests:
+        cpu: 100m
+        memory: 64Mi
+      limits:
+        cpu: 250m
+        memory: 128Mi
+    volumeMounts:
+      - name: cache
+        mountPath: /var/cache/nginx
+      - name: run
+        mountPath: /var/run
+      - name: tmp
+        mountPath: /tmp
+  and add matching emptyDir volumes (cache, run, tmp) at spec.template.spec.volumes.
+  kubectl apply -f legacy-web.yaml
+  kubectl rollout status deployment/legacy-web -n legacy-app
