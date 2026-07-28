@@ -1,0 +1,47 @@
+id: canary-rollout-pdb-rollback
+cert: ckad
+domain: app-deployment
+weight: 6
+context: cluster-2
+title: "[Killer] Roll Back a Bad Release and Re-tune Its Safety Nets"
+prompt: |
+  Namespace **release-canary** runs a Deployment named **frontend** with
+  **3** replicas. The last release rolled out a broken image tag and the
+  Deployment never recovered. A PodDisruptionBudget and a rollout strategy
+  meant to protect availability are also mis-tuned. Fix all three:
+
+  1. **Roll back** the Deployment **frontend** to the last revision that
+     used a working image (do **not** hand-author the image tag yourself —
+     use the Deployment's own rollout history to undo the bad release).
+
+  2. The PodDisruptionBudget **frontend-pdb** in the same namespace
+     currently sets `minAvailable` equal to the full replica count, which
+     blocks **any** voluntary disruption (node drains, etc.) from ever
+     proceeding. Change **frontend-pdb** so `minAvailable` is **2**.
+
+  3. The Deployment's `spec.strategy.rollingUpdate` currently allows
+     surging by 2 and taking 2 Pods down at once during updates. Tighten it
+     to a zero-downtime rollout: `maxUnavailable: 0` and `maxSurge: 1`.
+
+  Do not change `spec.replicas` (leave it at 3). When you're done, all 3
+  replicas must be **Ready** and running a working image (not the broken
+  tag).
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. Inspect rollout history and roll back:
+     kubectl rollout history deployment/frontend -n release-canary
+     kubectl rollout undo deployment/frontend -n release-canary
+     kubectl rollout status deployment/frontend -n release-canary --timeout=120s
+
+  2. Fix the PodDisruptionBudget:
+     kubectl patch pdb frontend-pdb -n release-canary --type='merge' \
+       -p '{"spec":{"minAvailable":2}}'
+
+  3. Tighten the rollout strategy:
+     kubectl patch deployment frontend -n release-canary --type='merge' -p \
+       '{"spec":{"strategy":{"rollingUpdate":{"maxUnavailable":0,"maxSurge":1}}}}'
+
+  4. Confirm all 3 replicas are Ready on a working image:
+     kubectl get deployment frontend -n release-canary
+     kubectl get pods -n release-canary -l app=frontend

@@ -1,0 +1,49 @@
+id: probes-and-crash-forensics
+cert: ckad
+domain: app-observability-maintenance
+weight: 5
+context: cluster-1
+title: "[Killer] Diagnose a Crash Loop From Its Previous Logs, Then Fix All Three Probes"
+prompt: |
+  Namespace **observability-lab** has a Pod named **flaky-api** stuck in
+  **CrashLoopBackOff**. Its single container is image `busybox:1.36`.
+
+  1. Use `kubectl logs -n observability-lab flaky-api --previous` to read
+     the last crashed container's output and find out why it's exiting.
+     The crash is controlled by an environment variable named **CRASH** —
+     fix the Pod so **CRASH** is set to **"false"** instead of whatever
+     value it has now, so the container stops exiting and instead touches
+     **/tmp/healthy** and idles.
+
+  2. The Pod's three probes are all misconfigured or missing. Fix them so
+     all three run `exec` checks of `cat /tmp/healthy`:
+
+     - `startupProbe`: `periodSeconds: 2`, `failureThreshold: 30`
+     - `readinessProbe`: `periodSeconds: 5`
+     - `livenessProbe`: `periodSeconds: 10`, `failureThreshold: 3`
+
+  Since Pod specs are mostly immutable, delete and recreate the Pod. It
+  must end up **Running** with the container **Ready** and no longer
+  restarting.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. Read the previous crash's logs:
+     kubectl logs -n observability-lab flaky-api --previous
+     # Shows something like: "fatal: missing CONFIG_READY" caused by CRASH=true
+
+  2. Export and fix the spec:
+     kubectl get pod flaky-api -n observability-lab -o yaml > pod.yaml
+
+     - Set env CRASH to "false"
+     - Add/fix the three probes, all exec: ["cat", "/tmp/healthy"]:
+       startupProbe:   { periodSeconds: 2,  failureThreshold: 30 }
+       readinessProbe: { periodSeconds: 5 }
+       livenessProbe:  { periodSeconds: 10, failureThreshold: 3 }
+
+  3. Delete and recreate:
+     kubectl delete pod flaky-api -n observability-lab
+     kubectl apply -f pod.yaml
+
+  4. Confirm it stabilizes:
+     kubectl get pod flaky-api -n observability-lab -w

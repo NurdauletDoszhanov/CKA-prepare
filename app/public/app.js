@@ -24,7 +24,8 @@ const reportScorePct = document.querySelector("#report-score-pct");
 const reportProgressFill = document.querySelector("#report-progress-fill");
 const btnRunGrading = document.querySelector("#btn-run-grading");
 const btnResetCluster = document.querySelector("#btn-reset-cluster");
-const workspaceIframe = document.querySelector("#workspace-iframe");
+const iframeTerminal = document.querySelector("#iframe-terminal");
+const iframeDesktop = document.querySelector("#iframe-desktop");
 const tabTerminal = document.querySelector("#tab-terminal");
 const tabDesktop = document.querySelector("#tab-desktop");
 const terminalOverlay = document.querySelector("#terminal-overlay");
@@ -240,12 +241,16 @@ async function displayLabDetails(cert, id) {
     labPrompt.innerHTML = formattedPrompt;
 
     labDetailsContainer.style.display = "flex";
-    
+
     // Bind buttons
     btnLabSetup.onclick = () => runLabSetup(cert, id);
     btnLabVerify.onclick = () => runLabVerify(cert, id);
-    
+
     appendLog(`Loaded task: "${lab.title}"`);
+
+    // Seed automatically — on the real exam the task's starting state is
+    // just already there, there's nothing to click before you can begin.
+    await runLabSetup(cert, id);
   } catch (error) {
     appendLog(`Error: ${error.message}`);
   }
@@ -254,17 +259,17 @@ async function displayLabDetails(cert, id) {
 // ── Lab Actions ────────────────────────────────────────────────────
 async function runLabSetup(cert, id) {
   btnLabSetup.disabled = true;
-  btnLabSetup.textContent = "Seeding...";
+  btnLabSetup.textContent = "Resetting...";
   appendLog(`[${id}] Seeding lab state into the cluster...`);
-  
+
   try {
     const response = await fetch(`/api/labs/${cert}/${id}/setup`, { method: "POST" });
     const result = await response.json();
-    
+
     if (!response.ok || result.ok === false) {
       throw new Error(result.error || `HTTP ${response.status}`);
     }
-    
+
     appendLog(`[${id}] Seeding complete. Instructions loaded.`);
     const context = currentLab?.context ?? "cluster-1";
     appendLog(`Run "kubectl config use-context ${context}" in the terminal before working on this task.`);
@@ -276,7 +281,7 @@ async function runLabSetup(cert, id) {
     appendLog(`[${id}] Seeding failed: ${error.message}`);
   } finally {
     btnLabSetup.disabled = false;
-    btnLabSetup.textContent = "Seed State";
+    btnLabSetup.textContent = "Reset Task";
   }
 }
 
@@ -405,13 +410,23 @@ function activateConsole() {
 
 function loadActiveTab() {
   if (!consoleActivated) return;
-  
+
   if (currentTab === "terminal") {
-    appendLog("Opening jumphost terminal session...");
-    workspaceIframe.src = "/terminal/";
+    if (!iframeTerminal.dataset.loaded) {
+      appendLog("Opening jumphost terminal session...");
+      iframeTerminal.src = "/terminal/";
+      iframeTerminal.dataset.loaded = "true";
+    }
+    iframeTerminal.style.display = "block";
+    iframeDesktop.style.display = "none";
   } else {
-    appendLog("Opening remote desktop session...");
-    workspaceIframe.src = "/desktop/vnc.html?autoconnect=true&resize=remote&path=desktop/websockify";
+    if (!iframeDesktop.dataset.loaded) {
+      appendLog("Opening remote desktop session...");
+      iframeDesktop.src = "/desktop/vnc.html?autoconnect=true&resize=remote&path=desktop/websockify";
+      iframeDesktop.dataset.loaded = "true";
+    }
+    iframeDesktop.style.display = "block";
+    iframeTerminal.style.display = "none";
   }
 }
 

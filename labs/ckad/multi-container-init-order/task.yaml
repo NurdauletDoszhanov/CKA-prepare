@@ -1,0 +1,60 @@
+id: multi-container-init-order
+cert: ckad
+domain: app-design-build
+weight: 5
+context: cluster-1
+title: "[Killer] Fix an Init Container Hand-off and a Config Key Mismatch"
+prompt: |
+  Namespace **render-pipeline** contains a Pod named **render-worker** that
+  never becomes Ready. It has two problems stacked on top of each other —
+  fix both.
+
+  1. The init container **fetch-assets** (image `busybox:1.36`) is supposed
+     to write a ready-flag into the shared `work` `emptyDir` volume so the
+     main container can find it. The main container **renderer** (image
+     `nginx:1.27-alpine`) mounts that same `work` volume at
+     **/usr/share/nginx/html/work** and expects a file at
+     **work/ready.flag** containing exactly `ready`. Inspect where
+     **fetch-assets** actually writes its flag file and fix its command so
+     the file lands inside the shared volume at the path the main
+     container reads from.
+
+  2. The **renderer** container sets an environment variable **SITE_MODE**
+     from a ConfigMap key using `configMapKeyRef`. The Pod currently
+     references a key that does not exist in ConfigMap **render-config**.
+     Fix the key reference so **SITE_MODE** resolves to the ConfigMap's
+     `mode` key (value `production`) instead of leaving the container stuck
+     in `CreateContainerConfigError`.
+
+  Since Pod specs are mostly immutable, delete and recreate the Pod once
+  you've fixed both issues. The Pod must end up **Running** with the
+  **renderer** container **Ready**, `SITE_MODE=production` inside it, and
+  the file `/usr/share/nginx/html/work/ready.flag` present containing
+  `ready`.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. Inspect the current spec:
+     kubectl get pod render-worker -n render-pipeline -o yaml > pod.yaml
+
+  2. In the init container fetch-assets, the command writes to
+     /tmp/ready.flag (not on the shared volume). Change its command to:
+     command: ["sh", "-c", "echo ready > /work/ready.flag"]
+     (with the "work" volume mounted at /work in the init container).
+
+  3. In the renderer container's env, the configMapKeyRef.key is wrong
+     (e.g. "site_mode"). Change it to:
+     env:
+       - name: SITE_MODE
+         valueFrom:
+           configMapKeyRef:
+             name: render-config
+             key: mode
+
+  4. Delete and recreate the Pod:
+     kubectl delete pod render-worker -n render-pipeline
+     kubectl apply -f pod.yaml
+
+  5. Confirm:
+     kubectl exec -n render-pipeline render-worker -c renderer -- \
+       sh -c 'echo $SITE_MODE; cat /usr/share/nginx/html/work/ready.flag'

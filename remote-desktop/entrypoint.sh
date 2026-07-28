@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+shared_kubeconfig="${SHARED_KUBECONFIG:-/home/candidate/.kube-shared/config}"
 kubeconfig="${KUBECONFIG:-/home/candidate/.kube/config}"
-while [ ! -s "$kubeconfig" ]; do
-  echo "waiting for kubeconfig at $kubeconfig"
+while [ ! -s "$shared_kubeconfig" ]; do
+  echo "waiting for kubeconfig at $shared_kubeconfig"
   sleep 2
 done
+
+mkdir -p "$(dirname "$kubeconfig")"
+cp "$shared_kubeconfig" "$kubeconfig"
+chmod 600 "$kubeconfig"
 
 # Ensure clean state for display :1
 vncserver -kill :1 >/dev/null 2>&1 || true

@@ -1,6 +1,13 @@
 export KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}"
 export EDITOR=vi
 
+for bash_completion in /usr/share/bash-completion/bash_completion /etc/bash_completion; do
+  if [ -r "$bash_completion" ]; then
+    source "$bash_completion"
+    break
+  fi
+done
+
 alias k=kubectl
 alias kgp='kubectl get pods'
 alias kgn='kubectl get nodes'
@@ -14,6 +21,14 @@ fi
 dry-run() {
   kubectl "$@" --dry-run=client -o yaml
 }
+
+__kube_ps1() {
+  local ctx ns
+  ctx=$(kubectl config current-context 2>/dev/null) || return
+  ns=$(kubectl config view --minify -o jsonpath='{..namespace}' 2>/dev/null)
+  printf '(\xe2\x8e\x88 |%s:%s) ' "$ctx" "${ns:-default}"
+}
+PS1='\[\e[0;36m\]$(__kube_ps1)\[\e[0m\]\u@\h:\w\$ '
 
 if [ -t 1 ] && [ -r /etc/motd ]; then
   cat /etc/motd

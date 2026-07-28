@@ -7,6 +7,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     bash \
+    bash-completion \
     ca-certificates \
     curl \
     jq \
@@ -32,7 +33,7 @@ RUN curl -fsSL "https://dl.k8s.io/release/v${KUBECTL_VERSION}/bin/linux/amd64/ku
 # Create candidate user
 RUN useradd -m -s /bin/bash candidate \
  && echo "candidate ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers \
- && mkdir -p /home/candidate/.kube \
+ && mkdir -p /home/candidate/.kube /home/candidate/.kube-shared \
  && chown -R candidate:candidate /home/candidate
 
 COPY jumphost/bashrc /home/candidate/.bashrc

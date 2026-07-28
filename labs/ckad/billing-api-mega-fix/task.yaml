@@ -1,0 +1,94 @@
+id: billing-api-mega-fix
+cert: ckad
+domain: app-environment-config-security
+weight: 8
+context: cluster-1
+title: "[Killer] Billing API Is Down: Bad Config, Bad Secret, Bad Probe, Bad Policy"
+prompt: |
+  Namespace **mega-lab** hosts a Deployment **billing-api** (2 replicas)
+  that is currently **0/2 Ready**. There isn't one bug — there are four,
+  spread across config, secrets, observability, and networking, and the
+  Pods won't go Ready until **all** of them are fixed together.
+
+  The container reads `DB_HOST` from an environment variable at startup
+  (via `envFrom`) and only creates `/tmp/healthy` if the value is
+  correct. Env vars are injected once, at container start — changing
+  the ConfigMap afterwards does **not** update an already-running
+  container's environment, so a rollout restart is required after you
+  fix it.
+
+  Fix all of the following:
+
+  1. **ConfigMap billing-config** currently sets `DB_HOST` to
+     `"localhost"`. Change it to `"billing-db"`.
+
+  2. **Secret billing-secret** is marked `immutable: true` and currently
+     holds the wrong `DB_PASSWORD`. It must end up immutable **and**
+     hold the value `Tr0ub4dor&3`. Since it's immutable you cannot edit
+     it in place — delete and recreate it (keep `immutable: true` on the
+     recreated Secret).
+
+  3. **billing-api**'s `readinessProbe` execs `cat /tmp/ready` — a path
+     the container never writes to. Fix it to check `/tmp/healthy`
+     instead. (Its `livenessProbe` is already correct — leave it alone.)
+
+  4. **NetworkPolicy billing-netpol** is supposed to allow traffic into
+     `tier: billing` Pods from `tier: frontend` Pods on TCP port 8080,
+     but it currently selects on the wrong label key (`role: frontend`
+     instead of `tier: frontend`) and the wrong port (9090 instead of
+     8080). Fix both.
+
+  After fixing the ConfigMap, Secret, and probe, you must also
+  **restart the rollout** (e.g. `kubectl rollout restart deployment
+  billing-api -n mega-lab`) so the Pods pick up the corrected
+  environment variables — editing the ConfigMap/Secret alone will not
+  make already-running Pods go Ready.
+
+  Grading requires **all** of: the ConfigMap value, the Secret value
+  (and its immutability), the readinessProbe path, the NetworkPolicy
+  selector/port, and the Deployment actually reporting 2/2 Ready.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. Fix the ConfigMap:
+     kubectl patch configmap billing-config -n mega-lab \
+       --type merge -p '{"data":{"DB_HOST":"billing-db"}}'
+
+  2. Recreate the immutable Secret with the right value:
+     kubectl delete secret billing-secret -n mega-lab
+     kubectl create secret generic billing-secret -n mega-lab \
+       --from-literal=DB_PASSWORD='Tr0ub4dor&3'
+     kubectl patch secret billing-secret -n mega-lab \
+       --type merge -p '{"immutable":true}'
+     (or apply a full manifest with `immutable: true` set from the start)
+
+  3. Fix the readinessProbe:
+     kubectl patch deployment billing-api -n mega-lab --type=json -p \
+       '[{"op":"replace","path":"/spec/template/spec/containers/0/readinessProbe/exec/command","value":["cat","/tmp/healthy"]}]'
+
+  4. Fix the NetworkPolicy:
+     kubectl apply -n mega-lab -f - <<'EOF'
+     apiVersion: networking.k8s.io/v1
+     kind: NetworkPolicy
+     metadata:
+       name: billing-netpol
+       namespace: mega-lab
+     spec:
+       podSelector:
+         matchLabels:
+           tier: billing
+       policyTypes:
+         - Ingress
+       ingress:
+         - from:
+             - podSelector:
+                 matchLabels:
+                   tier: frontend
+           ports:
+             - protocol: TCP
+               port: 8080
+     EOF
+
+  5. Restart the rollout so Pods pick up the fixed env vars:
+     kubectl rollout restart deployment billing-api -n mega-lab
+     kubectl rollout status deployment billing-api -n mega-lab

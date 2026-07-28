@@ -1,0 +1,105 @@
+id: three-tier-networkpolicy-egress
+cert: ckad
+domain: services-networking
+weight: 6
+context: cluster-3
+title: "[Killer] Lock Down a Three-Tier App Without Breaking DNS"
+prompt: |
+  Namespace **shop** runs three tiers, each with a Deployment and Service:
+
+  - **frontend** (label `tier: frontend`)
+  - **backend**, Service **backend-svc** on port **8080** (label
+    `tier: backend`)
+  - **db**, headless Service **db** on port **5432** (label
+    `tier: database`)
+
+  Right now there are **no** NetworkPolicies, so every Pod can reach every
+  other Pod. Lock it down with exactly two NetworkPolicies:
+
+  1. **backend-allow-frontend** in namespace **shop**, applying to Pods
+     labeled `tier: backend`:
+     - Ingress: allow only from Pods labeled `tier: frontend`, on TCP port
+       **8080**.
+     - Egress: allow to Pods labeled `tier: database` on TCP port
+       **5432**, **and** allow DNS lookups by permitting egress to the
+       **kube-system** namespace (`kubernetes.io/metadata.name:
+       kube-system`) on UDP **and** TCP port **53**. (Forgetting the DNS
+       rule is a classic mistake — the backend would resolve nothing and
+       everything would look like a connectivity bug.)
+     - `policyTypes: [Ingress, Egress]`.
+
+  2. **db-allow-backend-only** in namespace **shop**, applying to Pods
+     labeled `tier: database`:
+     - Ingress: allow only from Pods labeled `tier: backend`, on TCP port
+       **5432**.
+     - `policyTypes: [Ingress]`.
+
+  Do not modify or delete the **frontend**, **backend**, or **db**
+  Deployments or Services.
+
+  Note: this k3d cluster's default CNI does not guarantee NetworkPolicy
+  enforcement, so grading validates the NetworkPolicy **objects' specs**
+  (selectors, ports, policyTypes) rather than live packet-level
+  connectivity.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  kubectl apply -f - <<'EOF'
+  apiVersion: networking.k8s.io/v1
+  kind: NetworkPolicy
+  metadata:
+    name: backend-allow-frontend
+    namespace: shop
+  spec:
+    podSelector:
+      matchLabels:
+        tier: backend
+    policyTypes:
+      - Ingress
+      - Egress
+    ingress:
+      - from:
+          - podSelector:
+              matchLabels:
+                tier: frontend
+        ports:
+          - protocol: TCP
+            port: 8080
+    egress:
+      - to:
+          - podSelector:
+              matchLabels:
+                tier: database
+        ports:
+          - protocol: TCP
+            port: 5432
+      - to:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: kube-system
+        ports:
+          - protocol: UDP
+            port: 53
+          - protocol: TCP
+            port: 53
+  ---
+  apiVersion: networking.k8s.io/v1
+  kind: NetworkPolicy
+  metadata:
+    name: db-allow-backend-only
+    namespace: shop
+  spec:
+    podSelector:
+      matchLabels:
+        tier: database
+    policyTypes:
+      - Ingress
+    ingress:
+      - from:
+          - podSelector:
+              matchLabels:
+                tier: backend
+        ports:
+          - protocol: TCP
+            port: 5432
+  EOF

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: webshop-chart
+description: Minimal webshop chart used by the helm-upgrade-rollback CKAD lab
+type: application
+version: 1.0.0
+appVersion: "1.0.0"

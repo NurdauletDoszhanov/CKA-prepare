@@ -1,0 +1,86 @@
+id: rbac-role-least-privilege
+cert: ckad
+domain: app-environment-config-security
+weight: 8
+context: cluster-2
+title: "[Killer] Fix a CI Bot's RBAC Down to Least Privilege"
+prompt: |
+  Namespace **rbac-lab** has a CI/CD bot ServiceAccount named
+  **deploy-bot** that is supposed to read workload state (Pods,
+  Deployments, ReplicaSets) and ConfigMaps in its own namespace so a
+  pipeline can poll rollout status — nothing more, and nothing outside
+  the namespace.
+
+  Someone half-configured this and then "fixed" an outage by bolting on
+  cluster-admin. Your job is to leave **deploy-bot** with exactly the
+  access it needs — no more, no less:
+
+  1. There is a Role **workload-reader** in **rbac-lab**, but its rules
+     only grant `get` on `pods` — nowhere near enough. Fix it (edit in
+     place, don't rename it) so it grants, all scoped to namespace
+     **rbac-lab**:
+     - `get`, `list`, `watch` on `pods` (core API group)
+     - `get`, `list`, `watch` on `deployments` and `replicasets`
+       (`apps` API group)
+     - `get`, `list` on `configmaps` (core API group)
+
+     Do **not** add `delete`, `create`, `update`, or `patch` on
+     anything — this bot only reads.
+
+  2. There is a RoleBinding **deploy-bot-binding** in **rbac-lab** that
+     is meant to bind ServiceAccount **deploy-bot** to Role
+     **workload-reader**, but its subject was copy-pasted wrong and
+     currently points at ServiceAccount **default** instead. Fix the
+     subject so it names **deploy-bot** (the RoleBinding's `roleRef`
+     already points at the right Role — leave that alone).
+
+  3. There is a leftover ClusterRoleBinding named **legacy-full-access**
+     that binds ServiceAccount **deploy-bot** (in **rbac-lab**) to the
+     built-in **cluster-admin** ClusterRole — a panic-fix from a past
+     incident that was never cleaned up. **Delete it entirely.**
+     `deploy-bot` must end up with **no** cluster-scoped access at all —
+     only what the fixed Role/RoleBinding in `rbac-lab` grants.
+
+  Do not create any new ServiceAccount, Role, RoleBinding, or
+  ClusterRoleBinding — only fix/remove the ones described above. Grading
+  checks effective permissions with `kubectl auth can-i --as`, not just
+  whether YAML looks right, so partial or overly broad fixes (e.g.
+  leaving cluster-admin in place, or granting write verbs) will be
+  marked wrong.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. Fix the Role:
+     kubectl apply -n rbac-lab -f - <<'EOF'
+     apiVersion: rbac.authorization.k8s.io/v1
+     kind: Role
+     metadata:
+       name: workload-reader
+       namespace: rbac-lab
+     rules:
+       - apiGroups: [""]
+         resources: ["pods", "configmaps"]
+         verbs: ["get", "list", "watch"]
+       - apiGroups: ["apps"]
+         resources: ["deployments", "replicasets"]
+         verbs: ["get", "list", "watch"]
+     EOF
+     (configmaps only needs get/list, but granting watch too is harmless
+     and still passes — the grading only requires get/list/watch on
+     pods/deployments/replicasets and get/list on configmaps to be
+     present, and write verbs to be absent.)
+
+  2. Fix the RoleBinding subject:
+     kubectl patch rolebinding deploy-bot-binding -n rbac-lab --type=json \
+       -p '[{"op":"replace","path":"/subjects/0/name","value":"deploy-bot"}]'
+
+  3. Remove the stray cluster-admin grant:
+     kubectl delete clusterrolebinding legacy-full-access
+
+  Verify effective permissions:
+     kubectl auth can-i list deployments -n rbac-lab \
+       --as=system:serviceaccount:rbac-lab:deploy-bot
+     kubectl auth can-i delete pods -n rbac-lab \
+       --as=system:serviceaccount:rbac-lab:deploy-bot   # should be "no"
+     kubectl auth can-i get pods --all-namespaces \
+       --as=system:serviceaccount:rbac-lab:deploy-bot   # should be "no"

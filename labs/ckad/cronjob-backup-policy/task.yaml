@@ -1,0 +1,59 @@
+id: cronjob-backup-policy
+cert: ckad
+domain: app-design-build
+weight: 5
+context: cluster-3
+title: "[Killer] Fix a CronJob's Concurrency Policy and Prove It Runs"
+prompt: |
+  Namespace **batch-ops** contains a CronJob named **db-backup** that is
+  misconfigured in several ways. Fix it so that:
+
+  1. `spec.schedule` is **"*/2 * * * *"** (every 2 minutes).
+  2. `spec.concurrencyPolicy` is **Forbid** (never run overlapping backups).
+  3. `spec.successfulJobsHistoryLimit` is **3** and
+     `spec.failedJobsHistoryLimit` is **1**.
+  4. The Job template's `spec.template.spec.restartPolicy` is **Never**
+     and `spec.backoffLimit` is **2**.
+  5. The container is image `busybox:1.36` running
+     `sh -c "date; echo backup-complete"`.
+
+  Once fixed, **immediately trigger one run** by hand instead of waiting
+  for the schedule — create a Job from the CronJob named
+  **db-backup-manual-run**:
+
+  ```
+  kubectl create job db-backup-manual-run --from=cronjob/db-backup -n batch-ops
+  ```
+
+  Wait for that Job to reach a successful completion before finishing.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. Inspect the current CronJob:
+     kubectl get cronjob db-backup -n batch-ops -o yaml
+
+  2. Patch/edit the fields that are wrong: schedule, concurrencyPolicy,
+     successfulJobsHistoryLimit, failedJobsHistoryLimit, restartPolicy,
+     backoffLimit. For example:
+     kubectl patch cronjob db-backup -n batch-ops --type='merge' -p '{
+       "spec": {
+         "schedule": "*/2 * * * *",
+         "concurrencyPolicy": "Forbid",
+         "successfulJobsHistoryLimit": 3,
+         "failedJobsHistoryLimit": 1,
+         "jobTemplate": {
+           "spec": {
+             "backoffLimit": 2,
+             "template": {
+               "spec": {
+                 "restartPolicy": "Never"
+               }
+             }
+           }
+         }
+       }
+     }'
+
+  3. Trigger a manual run and wait for it:
+     kubectl create job db-backup-manual-run --from=cronjob/db-backup -n batch-ops
+     kubectl wait --for=condition=complete job/db-backup-manual-run -n batch-ops --timeout=120s

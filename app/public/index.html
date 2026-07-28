@@ -121,7 +121,7 @@
             <div id="lab-prompt" class="lab-prompt">Task prompt and instructions will load here...</div>
             
             <div class="btn-group">
-              <button id="btn-lab-setup" class="btn btn-primary" type="button">Seed State</button>
+              <button id="btn-lab-setup" class="btn btn-primary" type="button">Reset Task</button>
               <button id="btn-lab-verify" class="btn btn-success" type="button">Verify Task</button>
             </div>
           </div>
@@ -161,10 +161,11 @@
           <button id="tab-desktop" class="tab-btn" style="background:none; border:none; color:var(--text-muted); border-bottom:2px solid transparent; font-weight:600; font-size:0.85rem; padding:8px 16px; cursor:pointer;">Remote Desktop</button>
         </div>
         <div class="iframe-container" style="flex-grow:1; height:calc(100% - 44px);">
-          <iframe id="workspace-iframe" src="about:blank"></iframe>
+          <iframe id="iframe-terminal" src="about:blank"></iframe>
+          <iframe id="iframe-desktop" src="about:blank" style="display:none;"></iframe>
           <div id="terminal-overlay" class="workspace-overlay">
             <h2>Kubernetes Workspace</h2>
-            <p>Select a task in the sidebar, or seed the state, to activate the interactive console.</p>
+            <p>Select a task in the sidebar to activate the interactive console.</p>
             <button id="btn-activate-terminal" class="btn btn-primary" type="button">Connect Console</button>
           </div>
         </div>

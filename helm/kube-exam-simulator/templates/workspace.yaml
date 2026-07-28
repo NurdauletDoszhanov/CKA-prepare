@@ -67,13 +67,15 @@ spec:
           env:
             - name: KUBECONFIG
               value: "/home/candidate/.kube/config"
+            - name: SHARED_KUBECONFIG
+              value: "/home/candidate/.kube-shared/config"
             - name: TTYD_BASE_PATH
               value: "/terminal/"
             - name: TTYD_PORT
               value: "7681"
           volumeMounts:
             - name: kubeconfig-volume
-              mountPath: /home/candidate/.kube
+              mountPath: /home/candidate/.kube-shared
               readOnly: true
 
         # 5. Remote Desktop Environment
@@ -83,9 +85,11 @@ spec:
           env:
             - name: KUBECONFIG
               value: "/home/candidate/.kube/config"
+            - name: SHARED_KUBECONFIG
+              value: "/home/candidate/.kube-shared/config"
           volumeMounts:
             - name: kubeconfig-volume
-              mountPath: /home/candidate/.kube
+              mountPath: /home/candidate/.kube-shared
               readOnly: true
 
       volumes:

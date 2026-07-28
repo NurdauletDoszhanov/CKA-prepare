@@ -1,0 +1,55 @@
+id: immutable-secret-envfrom-precedence
+cert: ckad
+domain: app-environment-config-security
+weight: 6
+context: cluster-2
+title: "[Killer] Fix envFrom Precedence and Rotate an Immutable Secret"
+prompt: |
+  Namespace **secure-config** has a Deployment named **api** that reads its
+  configuration entirely from `envFrom` sources — two ConfigMaps
+  (**app-config** and **app-config-override**) and one Secret
+  (**app-secret**, created with `immutable: true`). It's broken in three
+  ways:
+
+  1. The Deployment's `envFrom` list references a Secret named
+     **app-secrets** (note the trailing "s") which does not exist — the
+     real Secret is named **app-secret**. This is causing
+     `CreateContainerConfigError`.
+
+  2. Both ConfigMaps define a key **MODE**, and `envFrom` order matters:
+     later sources override earlier ones. The Deployment currently lists
+     **app-config-override** before **app-config**, so `MODE` resolves to
+     `"standard"`. Reorder `envFrom` so **app-config** comes first and
+     **app-config-override** comes second, making `MODE` resolve to
+     `"override"`.
+
+  3. Secret **app-secret** currently holds a placeholder value for its
+     **API_KEY** key. Because the Secret is `immutable: true`, you cannot
+     edit it in place — you must delete and recreate it (keeping
+     `immutable: true`) with `API_KEY` set to **prod-key-9f8a**.
+
+  Finally, add resource requirements to the **api** container that are
+  currently missing: `requests.cpu: 100m`, `requests.memory: 128Mi`,
+  `limits.cpu: 200m`, `limits.memory: 256Mi`.
+
+  When done, the Pod must be **Running** with `MODE=override` and
+  `API_KEY=prod-key-9f8a` visible inside the container.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. Recreate the immutable Secret with the correct value:
+     kubectl delete secret app-secret -n secure-config
+     kubectl create secret generic app-secret -n secure-config \
+       --from-literal=API_KEY=prod-key-9f8a \
+       --dry-run=client -o yaml \
+       | kubectl patch --local -f - --type=merge -p '{"immutable":true}' -o yaml \
+       | kubectl apply -f -
+     # (or simply author the Secret YAML directly with immutable: true)
+
+  2. Fix the Deployment's envFrom: order app-config before
+     app-config-override, and point the secretRef at "app-secret" (not
+     "app-secrets"). Add resources.requests/limits as specified.
+     kubectl edit deployment api -n secure-config
+
+  3. Confirm:
+     kubectl exec -n secure-config deploy/api -- sh -c 'echo $MODE; echo $API_KEY'

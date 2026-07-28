@@ -32,7 +32,7 @@ sc_json=$(kubectl --kubeconfig "$KUBECONFIG" get pod "$POD" -n "$NS" -o json 2>/
 
 run_as_user=$(echo "$sc_json" | jq -r '.spec.containers[0].securityContext.runAsUser // .spec.securityContext.runAsUser // empty' 2>/dev/null || echo "")
 run_as_nonroot=$(echo "$sc_json" | jq -r '.spec.containers[0].securityContext.runAsNonRoot // .spec.securityContext.runAsNonRoot // empty' 2>/dev/null || echo "")
-allow_priv_esc=$(echo "$sc_json" | jq -r '.spec.containers[0].securityContext.allowPrivilegeEscalation // empty' 2>/dev/null || echo "")
+allow_priv_esc=$(echo "$sc_json" | jq -r 'if (.spec.containers[0].securityContext | has("allowPrivilegeEscalation")) then .spec.containers[0].securityContext.allowPrivilegeEscalation else empty end' 2>/dev/null || echo "")
 
 # Check 2: runAsUser is 1000
 if [ "$run_as_user" = "1000" ]; then

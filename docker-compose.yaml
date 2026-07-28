@@ -74,6 +74,7 @@ services:
     image: kube-exam-simulator-terminal:latest
     environment:
       KUBECONFIG: /home/candidate/.kube/config
+      SHARED_KUBECONFIG: /home/candidate/.kube-shared/config
       TTYD_BASE_PATH: /terminal/
       TTYD_PORT: "7681"
     depends_on:
@@ -82,7 +83,7 @@ services:
     expose:
       - "7681"
     volumes:
-      - kubeconfig:/home/candidate/.kube:ro
+      - kubeconfig:/home/candidate/.kube-shared:ro
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:7681/terminal/"]
       interval: 10s
@@ -97,13 +98,14 @@ services:
     image: kube-exam-simulator-desktop:latest
     environment:
       KUBECONFIG: /home/candidate/.kube/config
+      SHARED_KUBECONFIG: /home/candidate/.kube-shared/config
     depends_on:
       facilitator:
         condition: service_started
     expose:
       - "6080"
     volumes:
-      - kubeconfig:/home/candidate/.kube:ro
+      - kubeconfig:/home/candidate/.kube-shared:ro
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:6080/vnc.html"]
       interval: 10s

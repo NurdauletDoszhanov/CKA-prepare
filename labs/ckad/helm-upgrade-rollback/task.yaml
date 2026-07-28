@@ -1,0 +1,54 @@
+id: helm-upgrade-rollback
+cert: ckad
+domain: app-deployment
+weight: 8
+context: cluster-3
+title: "[Killer] Recover a Broken Helm Release Without Losing the Fix"
+prompt: |
+  Namespace **helm-lab** has a Helm release named **webshop** (chart
+  `webshop-chart`, currently at **revision 2**). Revision 2's Pods are
+  stuck in `ImagePullBackOff` — a bad `image.tag` value was pushed in
+  the last upgrade. Revision 1 was healthy, but it shipped with an
+  outdated message.
+
+  The chart source used to install this release is available **read-only**
+  in your terminal at `~/.kube-shared/webshop-chart` (same chart, so you
+  can `helm upgrade` with it directly — no need to write your own).
+
+  Get the release back to a healthy state **and** bring its config up to
+  date, in namespace **helm-lab**:
+
+  1. The Deployment **webshop**'s Pods must be Running and Ready, using
+     a real, pullable `nginx` image tag (i.e. **not** the broken tag
+     from revision 2).
+  2. ConfigMap **webshop-config**'s `MESSAGE` key must read exactly:
+     `Webshop is back online`
+  3. The Helm release **webshop** must end up in a clean **deployed**
+     state (not `failed` or `pending-upgrade`).
+
+  A plain `helm rollback webshop 1 -n helm-lab` will fix the image and
+  get the release back to `deployed` — but revision 1's message is
+  `"Welcome to Webshop v1"`, which does **not** satisfy requirement 2.
+  You will need to actually **upgrade** the release with corrected
+  values (fixing the image tag and setting the new message), not just
+  roll back to a stale revision. `helm rollback` first (or `helm
+  history webshop -n helm-lab` to inspect revisions) is a reasonable way
+  to get unstuck, but it isn't the final answer on its own.
+setup: setup.sh
+verify: verify.sh
+solution: |
+  1. (Optional but a good first move) Roll back to the last known-good
+     revision to stop the crash loop and see the working values:
+     helm rollback webshop 1 -n helm-lab
+     helm get values webshop -n helm-lab
+
+  2. Upgrade with the corrected image tag and the new required message:
+     helm upgrade webshop ~/.kube-shared/webshop-chart -n helm-lab \
+       --set image.tag=1.25-alpine \
+       --set replicaCount=2 \
+       --set configMessage="Webshop is back online"
+
+  3. Confirm the release and workload are healthy:
+     helm status webshop -n helm-lab
+     kubectl get deployment webshop -n helm-lab
+     kubectl get configmap webshop-config -n helm-lab -o jsonpath='{.data.MESSAGE}'
